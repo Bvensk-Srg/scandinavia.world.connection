@@ -1,0 +1,69 @@
+{
+  "baseline": {
+    "model": "logistic regression (standardised features)",
+    "features": [
+      "distance_km",
+      "origin_is_hub",
+      "dest_scandi_links"
+    ],
+    "split": {
+      "fit": "2006-01 to 2014-06",
+      "validation": "2015-01 to 2018-05"
+    },
+    "n_fit": 420,
+    "n_validation": 145,
+    "survival_rate_fit": 0.767,
+    "survival_rate_validation": 0.8,
+    "auc_fit": 0.554,
+    "auc_validation": 0.506,
+    "rolling_auc": [
+      {
+        "year": 2011,
+        "n": 57,
+        "auc": 0.342
+      },
+      {
+        "year": 2012,
+        "n": 51,
+        "auc": 0.761
+      },
+      {
+        "year": 2013,
+        "n": 44,
+        "auc": 0.488
+      },
+      {
+        "year": 2014,
+        "n": 23,
+        "auc": 0.367
+      },
+      {
+        "year": 2015,
+        "n": 37,
+        "auc": 0.571
+      },
+      {
+        "year": 2016,
+        "n": 42,
+        "auc": 0.571
+      },
+      {
+        "year": 2017,
+        "n": 36,
+        "auc": 0.633
+      },
+      {
+        "year": 2018,
+        "n": 30,
+        "auc": 0.236
+      }
+    ],
+    "rolling_auc_mean": 0.496,
+    "coefficients_standardised": {
+      "distance_km": 0.021,
+      "origin_is_hub": 0.166,
+      "dest_scandi_links": 0.119
+    },
+    "intercept": 1.199
+  }
+}
