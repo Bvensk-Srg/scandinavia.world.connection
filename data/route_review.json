@@ -1,0 +1,13 @@
+{
+  "_placeholder": true,
+  "_note": "Placeholder rows. Real rows come from pipeline/10_route_review.py (step F4).",
+  "uses_seats_and_flights": null,
+  "rows": [
+    {"origin_icao": "EKCH", "origin_name": "Copenhagen Kastrup Airport", "origin_country": "DK",
+     "dest_icao": "EGLL", "dest_name": "London Heathrow Airport", "dest_country": "GB",
+     "load_factor": null, "flights_per_month": null, "pax_trend": null, "action": "keep", "segment": "Segment B (placeholder)"},
+    {"origin_icao": "ESSA", "origin_name": "Stockholm-Arlanda Airport", "origin_country": "SE",
+     "dest_icao": "LEMG", "dest_name": "Málaga-Costa del Sol Airport", "dest_country": "ES",
+     "load_factor": null, "flights_per_month": null, "pax_trend": null, "action": "increase", "segment": "Segment A (placeholder)"}
+  ]
+}

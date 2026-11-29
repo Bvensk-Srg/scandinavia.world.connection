@@ -1,0 +1,12 @@
+{
+  "_placeholder": true,
+  "_note": "Placeholder. The gradient boosting trees are exported in step F1.",
+  "type": "gradient_boosting",
+  "feature_order": ["distance_km", "launch_month", "launch_season", "launch_year", "origin_pax_12m", "origin_is_hub",
+                    "dest_scandi_links", "dest_scandi_pax_12m", "domestic", "intra_scandi", "previously_served"],
+  "init_log_odds": 0,
+  "learning_rate": 0.1,
+  "trees": [],
+  "train_medians": {},
+  "threshold": null
+}

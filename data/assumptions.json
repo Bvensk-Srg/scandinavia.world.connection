@@ -1,0 +1,14 @@
+{
+  "_placeholder": true,
+  "_note": "Structure only. Values and sources are filled in step D2 / F3 by the author; sources are never invented.",
+  "items": [
+    {"key": "G_air", "label": "Airline gain if the route survives", "party": "airline", "value": null, "unit": "EUR per route-year", "source": "TODO"},
+    {"key": "L_air", "label": "Airline loss if the route fails", "party": "airline", "value": null, "unit": "EUR per route", "source": "TODO"},
+    {"key": "airport_charge_per_pax", "label": "Airport income per passenger", "party": "airport", "value": null, "unit": "EUR per pax", "source": "TODO"},
+    {"key": "inbound_share", "label": "Share of passengers who are visitors", "party": "city", "value": null, "unit": "share", "source": "TODO"},
+    {"key": "visitor_spend_per_trip", "label": "Visitor spending per trip", "party": "city", "value": null, "unit": "EUR per trip", "source": "TODO"},
+    {"key": "co2_per_flight", "label": "CO2 per flight", "party": "society", "value": null, "unit": "tonnes", "source": "TODO"},
+    {"key": "carbon_price", "label": "Carbon price", "party": "society", "value": null, "unit": "EUR per tonne", "source": "TODO"},
+    {"key": "jobs_per_million_pax", "label": "Jobs per million passengers", "party": "city", "value": null, "unit": "jobs", "source": "TODO"}
+  ]
+}

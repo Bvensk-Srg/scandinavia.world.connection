@@ -1,0 +1,24 @@
+{
+  "_placeholder": true,
+  "_note": "Placeholder rows with made-up numbers to test the layout. Real rows come from pipeline/09_candidates.py (step E3/F3).",
+  "rows": [
+    {"origin_icao": "EKCH", "origin_name": "Copenhagen Kastrup Airport", "origin_city": "Copenhagen", "origin_country": "DK",
+     "dest_icao": "LGSA", "dest_name": "Chania International Airport", "dest_city": "Souda", "dest_country": "GR",
+     "distance_km": 2400, "season": "summer", "segment": "Segment A (placeholder)",
+     "p_survive": 0.5, "ev_airline": 0, "ev_airport": 0, "ev_city": 0, "min_incentive": 0,
+     "flag": "commercial", "tourism": 0, "money_leaving": 0, "co2_cost": 0, "net_economic_value": 0,
+     "jobs": 0, "connectivity": 0, "regional_access": 0},
+    {"origin_icao": "ENBR", "origin_name": "Bergen Airport, Flesland", "origin_city": "Bergen", "origin_country": "NO",
+     "dest_icao": "EDDM", "dest_name": "Munich Airport", "dest_city": "Munich", "dest_country": "DE",
+     "distance_km": 1400, "season": "winter", "segment": "Segment B (placeholder)",
+     "p_survive": 0.5, "ev_airline": 0, "ev_airport": 0, "ev_city": 0, "min_incentive": 0,
+     "flag": "public-support", "tourism": 0, "money_leaving": 0, "co2_cost": 0, "net_economic_value": 0,
+     "jobs": 0, "connectivity": 0, "regional_access": 0},
+    {"origin_icao": "ESGG", "origin_name": "Göteborg Landvetter Airport", "origin_city": "Göteborg", "origin_country": "SE",
+     "dest_icao": "LIRF", "dest_name": "Rome–Fiumicino Leonardo da Vinci International Airport", "dest_city": "Rome", "dest_country": "IT",
+     "distance_km": 1900, "season": "summer", "segment": "Segment C (placeholder)",
+     "p_survive": 0.5, "ev_airline": 0, "ev_airport": 0, "ev_city": 0, "min_incentive": 0,
+     "flag": "skip", "tourism": 0, "money_leaving": 0, "co2_cost": 0, "net_economic_value": 0,
+     "jobs": 0, "connectivity": 0, "regional_access": 0}
+  ]
+}
