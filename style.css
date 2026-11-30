@@ -13,6 +13,8 @@
   --shadow: 0 4px 24px rgba(11, 37, 69, 0.06);
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-head: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-future: "Orbitron", "Exo 2", "Space Grotesk", sans-serif;
+  --font-tech: "Exo 2", "Space Grotesk", "Inter", sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -188,4 +190,45 @@ footer { max-width: 1320px; margin: 0 auto; padding: 0 1.5rem 2rem; color: #3d54
 @media (min-width: 1600px) {
   body { font-size: 16px; }
   main, .topbar-inner, footer { max-width: 1500px; }
+}
+
+/* ---- Hero header: Scandinavia Route Planning (SPEC 9b, update 30 Nov) ---- */
+.topbar { position: relative; min-height: 250px;
+  background: radial-gradient(ellipse at 80% 40%, rgba(79,163,209,.28), transparent 60%),
+              linear-gradient(120deg, #071a33 0%, var(--nordic-night) 45%, var(--fjord) 100%); }
+.hero-map { position: absolute; right: 9%; top: 50%; transform: translateY(-50%);
+  height: 118%; width: auto; max-width: 45%; pointer-events: none; opacity: .95; }
+.hero-map .land { fill: var(--glacier); fill-opacity: .07; stroke: var(--glacier); stroke-opacity: .25; stroke-width: .5; }
+.hero-map .land-hi { fill: var(--ice); fill-opacity: .22; stroke: var(--ice); stroke-opacity: .8; stroke-width: .8;
+  filter: drop-shadow(0 0 4px rgba(168,216,240,.45)); }
+.hero-map .route { fill: none; stroke: var(--aurora); stroke-opacity: .7; stroke-width: 1; stroke-dasharray: 3 3;
+  animation: dash 6s linear infinite; }
+.hero-map .route.out { stroke: var(--ice); stroke-opacity: .3; stroke-width: .8; stroke-dasharray: 2 3; }
+.hero-map .ap { fill: var(--ice); }
+.hero-map .ap.hub { fill: #fff; filter: drop-shadow(0 0 4px rgba(255,255,255,.9)); }
+.hero-map .ap-label { fill: #fff; font: 600 8px var(--font-future); letter-spacing: .12em; opacity: .85; }
+.hero-map .plane { fill: #fff; filter: drop-shadow(0 0 3px rgba(168,216,240,.9)); }
+.hero-map .plane-static { display: none; }
+@keyframes dash { to { stroke-dashoffset: -60; } }
+@media (prefers-reduced-motion: reduce) {
+  .hero-map .route { animation: none; }
+  .hero-map .plane-anim { display: none; }
+  .hero-map .plane-static { display: inline; }
+}
+.topbar-inner { padding-top: 2rem; }
+.brand { gap: 1.1rem; }
+.brand-emblem { width: 84px; height: 74px; flex: none; filter: drop-shadow(0 0 10px rgba(168,216,240,.45)); }
+.emblem-ring { fill: rgba(168,216,240,.08); stroke: var(--ice); stroke-opacity: .55; stroke-width: 1; }
+.topbar h1 { font: 700 2rem/1.1 var(--font-future); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 .45rem;
+  background: linear-gradient(90deg, #ffffff 0%, var(--ice) 60%, var(--aurora) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  text-shadow: 0 0 24px rgba(168,216,240,.25); }
+.topbar .subtitle { font: 400 .95rem/1.45 var(--font-body); color: #E6F0F7; max-width: 56ch; letter-spacing: .01em; }
+.tabs { margin-top: 1.6rem; }
+.tab { font-family: var(--font-tech); letter-spacing: .04em; }
+.kpi-value, .seg-card .seg-size { font-family: var(--font-tech); letter-spacing: .02em; }
+.eyebrow { font-family: var(--font-tech); letter-spacing: .14em; }
+@media (max-width: 900px) {
+  .hero-map { opacity: .35; max-width: 70%; }
+  .topbar h1 { font-size: 1.45rem; }
 }
