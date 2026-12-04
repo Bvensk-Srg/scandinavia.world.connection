@@ -179,8 +179,20 @@
           <span id="review-badge"></span>
           <button class="btn" id="dl-review">Download CSV</button>
         </div>
-        <p class="note">Rule-based review, not a trained model. Increase: load factor ≥ 85% and passengers growing. Reduce: load factor &lt; 60% and passengers falling. Keep: everything else.</p>
+        <p class="note" id="r-rule">Rule-based review, not a trained model. Increase: load factor ≥ 85% and passengers growing. Reduce: load factor &lt; 60% and passengers falling. Keep: everything else.</p>
+        <div class="filters">
+          <label>Action
+            <select id="r-action"><option value="">All</option><option value="increase">Increase</option>
+              <option value="keep">Keep</option><option value="reduce">Reduce</option></select>
+          </label>
+          <label>Origin country <select id="r-country"><option value="">All</option></select></label>
+          <label>Segment <select id="r-segment"><option value="">All</option></select></label>
+          <label>Search airport <input type="text" id="r-search" placeholder="e.g. Copenhagen, EGLL"></label>
+          <div id="r-flags" class="filter-flags"></div>
+        </div>
+        <p class="note" id="r-count"></p>
         <div class="table-wrap"><table id="review-table"></table></div>
+        <button class="btn btn-ghost" id="r-more">Show 100 more</button>
       </div>
     </section>
 

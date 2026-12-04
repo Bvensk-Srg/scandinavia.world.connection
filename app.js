@@ -538,8 +538,9 @@ function renderPredict() {
 const CAND_COLS = ["rank", "season", "origin_icao", "origin_name", "origin_country", "dest_icao", "dest_name", "dest_country",
   "distance_km", "segment", "p_survive", "ev_airline", "ev_airport", "ev_city", "ev_commercial", "flag", "min_incentive",
   "low_confidence", "net_economic_value"];
-const REVIEW_COLS = ["origin_icao", "origin_name", "origin_country", "dest_icao", "dest_name", "dest_country",
-  "load_factor", "flights_per_month", "pax_trend", "action", "segment"];
+const REVIEW_COLS = ["origin_icao", "origin_name", "origin_country", "dest_icao", "dest_name", "dest_country", "segment",
+  "months_served", "pax_2024", "pax_2023_same_months", "pax_trend", "load_factor", "flights_per_month", "seats_per_flight",
+  "basis", "action", "new_in_2024"];
 const PAGE = 100;
 let actionLimit = PAGE;
 
@@ -561,7 +562,7 @@ function initActions() {
     if (tr) openInPredict(tr.dataset.o, tr.dataset.d, tr.dataset.s);
   });
   renderActions();
-  renderReview();
+  initReview();
 }
 
 function actionRows() {
@@ -599,20 +600,63 @@ function renderActions() {
   $("#a-more").style.display = rows.length > shown.length ? "" : "none";
 }
 
+/* Existing route review (SPEC 8b): rule-based, from pipeline/10_route_review.py */
+let reviewLimit = PAGE;
+const reviewReal = () => D.route_review && !D.route_review._placeholder;
+
+function initReview() {
+  const rr = D.route_review || {};
+  countryOptions("#r-country");
+  const segs = [...new Set((rr.rows || []).map((r) => r.segment))].sort();
+  $("#r-segment").innerHTML = `<option value="">All</option>` + segs.map((s) => `<option>${esc(s)}</option>`).join("");
+  ["#r-action", "#r-country", "#r-segment"].forEach((s) =>
+    $(s).addEventListener("change", () => { reviewLimit = PAGE; renderReview(); }));
+  $("#r-search").addEventListener("input", () => { reviewLimit = PAGE; renderReview(); });
+  $("#r-more").addEventListener("click", () => { reviewLimit += PAGE; renderReview(); });
+  $("#dl-review").addEventListener("click", () => {
+    if (reviewReal()) downloadCsv(`route_review_${$("#r-action").value || "all"}.csv`, reviewRows(), REVIEW_COLS);
+  });
+  const t = rr.thresholds;
+  if (t) $("#r-rule").innerHTML = `Rule-based review of every route served in ${rr.data_year}, not a trained model.
+    <strong>Increase</strong>: load factor ≥ ${fmtPct(t.lf_increase)} and passengers growing vs the same months of ${rr.compare_year}.
+    <strong>Reduce</strong> (fewer flights or a smaller aircraft): load factor &lt; ${fmtPct(t.lf_reduce)} and passengers falling.
+    <strong>Keep</strong>: everything else, including routes new in ${rr.data_year}. Thresholds are documented assumptions.
+    Load factor = passengers on board / seats; flights counted in both directions. ${esc(rr.excluded ? "Left out: " + rr.excluded + "." : "")}
+    ${rr.n_trend_only ? `${rr.n_trend_only} routes have no seat data and use the passenger trend only.` : "Seat and flight data are available for every route."}`;
+  renderReview();
+}
+
+function reviewRows() {
+  const rows = reviewReal() ? D.route_review.rows || [] : [];
+  const ac = $("#r-action").value, cc = $("#r-country").value, sg = $("#r-segment").value;
+  const q = $("#r-search").value.trim().toLowerCase();
+  const match = (r) => !q || [r.origin_icao, r.origin_name, r.dest_icao, r.dest_name]
+    .some((v) => String(v || "").toLowerCase().includes(q));
+  return rows.filter((r) => (!ac || r.action === ac) && (!cc || r.origin_country === cc) && (!sg || r.segment === sg) && match(r));
+}
+
 function renderReview() {
-  const rr = D.route_review;
-  const real = rr && !rr._placeholder;
-  const rev = real ? rr.rows || [] : [];
+  const real = reviewReal();
+  const rows = reviewRows();
+  const shown = rows.slice(0, reviewLimit);
+  const cc = $("#r-country").value;
+  $("#r-flags").innerHTML = cc ? chip(cc, COUNTRY_NAMES[cc]) : ["DK", "SE", "NO"].map((c) => chip(c, COUNTRY_NAMES[c])).join("");
   $("#review-badge").innerHTML = real ? "" : `<span class="pending">Filled in step F4 (existing route review).</span>`;
   $("#dl-review").disabled = !real;
-  $("#review-table").innerHTML = `<thead><tr><th>Origin</th><th>Destination</th><th class="num">Load factor</th>
-      <th class="num">Flights / month</th><th class="num">Pax trend vs 2023</th><th>Action</th><th>Segment</th></tr></thead>
-    <tbody>${rev.map((r) => `<tr><td>${withFlag(r.origin_country, r.origin_name)}</td><td>${withFlag(r.dest_country, r.dest_name)}</td>
-      <td class="num">${fmtPct(r.load_factor)}</td><td class="num">${fmtInt(r.flights_per_month)}</td>
-      <td class="num ${signCls(r.pax_trend)}">${fmtPct(r.pax_trend, 1)}</td>
-      <td><span class="pill ${esc(r.action)}">${esc(r.action)}</span></td><td>${esc(r.segment)}</td></tr>`).join("")
-      || `<tr><td colspan="7">No rows yet: the existing route review is built in step F4.</td></tr>`}</tbody>`;
-  $("#dl-review").onclick = () => real && downloadCsv("route_review.csv", rev, REVIEW_COLS);
+  const n = (a) => rows.filter((r) => r.action === a).length;
+  $("#r-count").innerHTML = real ? `${fmtInt(rows.length)} routes match (increase ${n("increase")} · keep ${n("keep")} · reduce ${n("reduce")});
+    showing ${fmtInt(shown.length)}. Sorted: increase, then reduce, then keep; busiest first.` : "";
+  $("#review-table").innerHTML = `<thead><tr><th>Origin</th><th>Destination</th><th>Segment</th>
+      <th class="num">Passengers ${real ? D.route_review.data_year : ""}</th><th class="num">Trend vs ${real ? D.route_review.compare_year : "prior year"}</th>
+      <th class="num">Load factor</th><th class="num">Flights / month</th><th class="num">Seats / flight</th><th>Action</th></tr></thead>
+    <tbody>${shown.map((r) => `<tr><td>${withFlag(r.origin_country, r.origin_name)}</td><td>${withFlag(r.dest_country, r.dest_name)}</td>
+      <td>${esc(r.segment)}</td><td class="num">${fmtInt(r.pax_2024)}</td>
+      <td class="num ${signCls(r.pax_trend)}">${r.pax_trend == null ? (r.new_in_2024 ? "new" : "—") : (r.pax_trend > 0 ? "+" : "") + fmtPct(r.pax_trend, 1)}</td>
+      <td class="num">${fmtPct(r.load_factor, 1)}</td><td class="num">${fmtInt(r.flights_per_month)}</td>
+      <td class="num">${fmtInt(r.seats_per_flight)}</td>
+      <td><span class="pill ${esc(r.action)}">${esc(r.action)}</span>${r.basis === "trend only" ? ' <span class="kpi-sub">trend only</span>' : ""}</td></tr>`).join("")
+      || `<tr><td colspan="9">${real ? "No routes match the filters." : "No rows yet: the existing route review is built in step F4."}</td></tr>`}</tbody>`;
+  $("#r-more").style.display = rows.length > shown.length ? "" : "none";
 }
 
 /* ------------------------------------------------------------ model card -- */
