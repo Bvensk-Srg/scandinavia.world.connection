@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=Orbitron:wght@600;700&family=Exo+2:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
@@ -111,7 +111,8 @@
           <h2>Wider economic impact by city</h2>
           <span id="impact-badge"></span>
         </div>
-        <p class="note">Estimates linked to routes, not proven causal effects. Jobs are shown beside the money totals, never added to them.
+        <p class="note">Estimates linked to routes, not proven causal effects. Net economic value = airline + airport + tourism − CO2 cost.
+          The tourism balance (visitors' spending minus residents' spending abroad), jobs, hub links and remote origins are shown beside it, never added to it.
           <span id="impact-pending"></span></p>
         <div class="table-wrap"><table id="impact-table"></table></div>
       </div>
@@ -191,6 +192,7 @@
           </label>
           <label>Segment <select id="a-segment"><option value="">All</option></select></label>
           <label>Search airport <input type="text" id="a-search" placeholder="e.g. Aalborg, EGLL"></label>
+          <label class="toggle"><input type="checkbox" id="a-top" checked> <span>Top picks only</span></label>
           <label class="toggle"><input type="checkbox" id="a-lowconf" checked> <span>Show low-confidence routes</span></label>
           <div id="a-flags" class="filter-flags"></div>
         </div>
@@ -241,6 +243,14 @@
           <p id="mc-fails" class="note">Filled in after the final test evaluation (step G2).</p>
         </div>
       </div>
+      <div class="card mc-row" id="mc-pax-card">
+        <h2>Expected passengers and net economic value</h2>
+        <p class="note" id="mc-pax-note"></p>
+        <div class="grid-2">
+          <div class="table-wrap"><table id="mc-pax-table"></table></div>
+          <ul class="findings" id="mc-changes"></ul>
+        </div>
+      </div>
       <div class="card mc-row" id="mc-fail-card">
         <div class="card-head">
           <h2>Where the model fails</h2>
@@ -256,6 +266,7 @@
           </div>
           <ul id="mc-findings" class="findings"></ul>
         </div>
+        <div id="mc-diag"></div>
       </div>
       <div class="grid-2 mc-row">
         <div class="card">
@@ -289,7 +300,7 @@
           <li>Both models are only slightly better than chance on validation (AUC 0.54 vs 0.51; the difference is not significant). Treat the survival probability as a rough guide.</li>
           <li>Because the airport's charge income is large, the break-even probability is low (0.34): almost every route clears it, so the real decision is the size of the incentive, not whether to launch.</li>
           <li>Long-haul routes from regional airports are outside the model's experience (5 training examples) and are marked "low confidence".</li>
-          <li>All routes use the same expected passengers (37,144 in the first year), so EV mainly ranks routes by survival probability.</li>
+          <li>Expected passengers depend only on the destination segment and whether the origin is a hub (median of training launches), not on the specific route; hub long-haul routes get the largest figure (about 112,000) and so rank highest.</li>
           <li>Many launches in the data start in January, which partly reflects routes entering Eurostat's tables rather than real launches.</li>
           <li>Money figures are sourced assumptions, not company data.</li>
           <li>COVID years excluded; launches whose follow-up window reaches March 2020 are reported separately.</li>
@@ -305,6 +316,6 @@
     <p>Data: Eurostat (avia_par_dk/se/no), OurAirports, Natural Earth · Built with Claude Code</p>
   </footer>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

@@ -145,7 +145,7 @@ const chip = (cc, text) => `<span class="chip">${withFlag(cc, text)}</span>`;
 const hasAny = (rows, key) => rows.some((r) => r[key] != null);
 // Names of the SPEC 7b assumptions still empty in assumptions.json (money impact waits for them)
 const impactMissing = () => (D.candidates && D.candidates.impact_missing_assumptions) || [];
-const impactPendingText = () => `Money leaving, CO2 cost, jobs and net economic value appear when these assumptions are filled in: ${impactMissing().join(", ")}.`;
+const impactPendingText = () => `Tourism balance, CO2 cost, jobs and net economic value appear when these assumptions are filled in: ${impactMissing().join(", ")}.`;
 
 /* Each pair is scored for a summer (April) and a winter (November) launch.
    season "" = keep the season with the higher commercial EV for each pair. */
@@ -240,10 +240,10 @@ function renderOverview() {
   const byCity = new Map();
   rows.forEach((r) => {
     const k = r.origin_city || r.origin_name;
-    const g = byCity.get(k) || { city: k, cc: r.origin_country, routes: 0, ev: 0, tourism: 0, money_leaving: 0, co2_cost: 0,
+    const g = byCity.get(k) || { city: k, cc: r.origin_country, routes: 0, ev: 0, tourism: 0, balance: 0, co2_cost: 0,
       net: 0, jobs: 0, links: 0, regional: 0 };
     g.routes += 1; g.ev += evCommercial(r); g.tourism += r.tourism || 0;
-    g.money_leaving += r.money_leaving || 0; g.co2_cost += r.co2_cost || 0; g.net += r.net_economic_value || 0;
+    g.balance += r.tourism_balance || 0; g.co2_cost += r.co2_cost || 0; g.net += r.net_economic_value || 0;
     g.jobs += r.jobs || 0; g.links += r.connectivity || 0; g.regional = Math.max(g.regional, r.regional_access || 0);
     byCity.set(k, g);
   });
@@ -254,12 +254,13 @@ function renderOverview() {
   const money = (v, neg) => (showNet ? `<td class="num ${neg ? "neg" : signCls(v)}">${fmtEurShort(neg ? -v : v)}</td>` : "");
   $("#impact-table").innerHTML = `<thead><tr><th>City</th><th class="num">Candidate routes</th>
       <th class="num">Airline + airport</th><th class="num">Tourism spending</th>
-      ${showNet ? `<th class="num">Money leaving</th><th class="num">CO2 cost</th><th class="num">Net economic value</th>` : ""}
+      ${showNet ? `<th class="num">CO2 cost</th><th class="num" title="Airline + airport + tourism − CO2 cost">Net economic value</th>
+      <th class="num beside" title="Tourism spending of visitors minus residents' spending abroad. Shown separately, not in the net value">Tourism balance (in − out)</th>` : ""}
       <th class="num beside">Jobs</th><th class="num beside" title="Candidate routes to a major hub or capital">Hub links</th>
       <th class="beside" title="Remote origin (more than ${(D.candidates && D.candidates.regional_access_km) || 250} km from CPH, OSL and ARN)">Remote</th></tr></thead>
     <tbody>${list.map((g) => `<tr><td>${withFlag(g.cc, g.city)}</td><td class="num">${g.routes}</td>
       <td class="num ${signCls(g.ev)}">${fmtEurShort(g.ev)}</td><td class="num pos">${fmtEurShort(g.tourism)}</td>
-      ${money(g.money_leaving, true)}${money(g.co2_cost, true)}${money(g.net, false)}
+      ${money(g.co2_cost, true)}${money(g.net, false)}${showNet ? `<td class="num beside ${signCls(g.balance)}">${fmtEurShort(g.balance)}</td>` : ""}
       <td class="num beside">${showNet ? fmtInt(g.jobs) : "—"}</td><td class="num beside">${fmtInt(g.links)}</td>
       <td class="beside">${g.regional ? '<span class="pill keep">yes</span>' : ""}</td></tr>`).join("")
       || `<tr><td colspan="10">No candidates match the filters.</td></tr>`}</tbody>`;
@@ -371,12 +372,28 @@ const A = (key) => {
   return it ? Number(it.value) : NaN;
 };
 
-/* Same formulas as expected_values() in pipeline/07_model.py */
-function expectedValues(p, domestic) {
-  const exp = (D.candidates && D.candidates.expected_pax) || (D.metrics && D.metrics.main.expected_value.expected_pax);
+/* Expected passengers for a route: segment x origin_is_hub lookup from training launches
+   (09_candidates.py). surv = surviving launches (airport, city, tourism, CO2, jobs, G_air),
+   fail = failed launches (L_air). Unknown group -> overall medians. */
+function paxFor(segment, hub) {
+  const lk = (D.candidates && D.candidates.expected_pax_lookup) || null;
+  const base = (D.candidates && D.candidates.expected_pax) || (D.metrics && D.metrics.main.expected_value.expected_pax);
+  if (!lk) return { surv: base, fail: null, survAll: base, failAll: null };
+  const g = lk.rows.find((x) => x.segment === segment && x.origin_is_hub === (Number(hub) === 1 ? 1 : 0));
+  return { surv: g ? g.used_survived : lk.overall_survived, fail: g ? g.used_failed : lk.overall_failed,
+    survAll: lk.overall_survived, failAll: lk.overall_failed };
+}
+
+/* Same formulas as expected_values() in pipeline/07_model.py, with the per-route
+   expected passengers and G_air / L_air scaled by them (09_candidates.py). */
+function expectedValues(p, domestic, pax) {
+  pax = pax || paxFor(null, 0);
+  const exp = pax.surv;
+  const gAir = A("G_air") * (pax.survAll ? pax.surv / pax.survAll : 1);
+  const lAir = A("L_air") * (pax.failAll ? pax.fail / pax.failAll : 1);
   const share = domestic ? A("inbound_share_domestic") : A("inbound_share");
   const ev = {
-    airline: p * A("G_air") - (1 - p) * A("L_air"),
+    airline: p * gAir - (1 - p) * lAir,
     airport: p * A("airport_charge_per_pax") * exp,
     city: p * share * (exp / 2) * A("visitor_spend_per_trip"),
   };
@@ -388,8 +405,8 @@ function expectedValues(p, domestic) {
 
 /* Wider economic impact (SPEC 7b), same formulas as economic_impact() in
    pipeline/09_candidates.py. Missing assumptions give null. */
-function economicImpact(p, domestic, distanceKm) {
-  const exp = (D.candidates && D.candidates.expected_pax) || 0;
+function economicImpact(p, domestic, distanceKm, exp) {
+  exp = exp || (D.candidates && D.candidates.expected_pax) || 0;
   const share = domestic ? A("inbound_share_domestic") : A("inbound_share");
   const trips = exp / 2, ok = (x) => !Number.isNaN(x);
   const tourism = p * share * trips * A("visitor_spend_per_trip");
@@ -476,14 +493,17 @@ function renderPredict() {
   if (p == null) { $("#p-flag").textContent = "—"; $("#p-ev").innerHTML = ""; return; }
 
   // EV per party from p; the incentive is a transfer from the airport to the airline
-  const ev = expectedValues(p, feats.domestic === 1);
+  const pax = paxFor(r ? r.segment : null, feats.origin_is_hub);
+  const ev = expectedValues(p, feats.domestic === 1, pax);
   window.__minIncentive = ev.minIncentive;
   const inc = Number($("#p-incentive").value);
   $("#p-incentive-val").textContent = inc.toLocaleString("en-GB");
   const air = ev.airline + inc, apt = ev.airport - inc;
-  const eco = economicImpact(p, feats.domestic === 1, feats.distance_km);
-  // the incentive is a transfer between airline and airport: it cancels out of the net value
-  const net = eco.money_leaving == null || eco.co2_cost == null ? null : air + apt + eco.tourism - eco.money_leaving - eco.co2_cost;
+  const eco = economicImpact(p, feats.domestic === 1, feats.distance_km, pax.surv);
+  // the incentive is a transfer between airline and airport: it cancels out of the net value.
+  // Money leaving is not in the net value; it is shown as the tourism balance (inbound - outbound).
+  const net = eco.co2_cost == null ? null : air + apt + eco.tourism - eco.co2_cost;
+  const balance = eco.money_leaving == null ? null : eco.tourism - eco.money_leaving;
   $("#p-flag").innerHTML = `<span class="pill ${ev.flag}">${ev.flag.replace("-", " ")}</span>`;
   $("#p-incentive-note").innerHTML = ev.minIncentive === 0
     ? "The airline expects a profit without an incentive."
@@ -496,8 +516,12 @@ function renderPredict() {
     <tr><td>City / region (visitor spending)</td><td class="num ${signCls(ev.city)}">${fmtEur(ev.city)}</td></tr>
     <tr><td>Airline + airport (decides "commercial")</td><td class="num ${signCls(air + apt)}">${fmtEur(air + apt)}</td></tr>
     <tr><td>Minimum incentive (EV airline = 0)</td><td class="num">${fmtEur(ev.minIncentive)}</td></tr>
-    <tr><td>Net economic value (airline + airport + tourism − money leaving − CO2)</td>
-      <td class="num ${signCls(net)}"><strong>${net == null ? "—" : fmtEur(net)}</strong></td></tr></tbody>`;
+    <tr><td>Net economic value (airline + airport + tourism − CO2)</td>
+      <td class="num ${signCls(net)}"><strong>${net == null ? "—" : fmtEur(net)}</strong></td></tr>
+    <tr class="beside-line"><td>Tourism balance (inbound − outbound spending), shown separately, not in the net value</td>
+      <td class="num ${signCls(balance)}">${balance == null ? "—" : fmtEur(balance)}</td></tr>
+    <tr class="beside-line"><td>Expected passengers if the route survives (${esc(r ? r.segment : "overall")}, ${feats.origin_is_hub === 1 ? "hub" : "non-hub"} origin)</td>
+      <td class="num">${fmtInt(pax.surv)}</td></tr></tbody>`;
   $("#p-beside").innerHTML = `<span class="chip">Jobs: ${eco.jobs == null ? "—" : eco.jobs.toFixed(1)}</span>
     <span class="chip">Hub / capital link: ${r && r.connectivity ? "yes" : "no"}</span>
     <span class="chip">Regional access: ${r && r.regional_access ? "remote origin" : "no"}</span>
@@ -519,7 +543,6 @@ function renderPredict() {
     ["Airline", air, PALETTE[0]],
     ["Airport", apt, PALETTE[1]],
     ["Tourism spending", eco.tourism, PALETTE[3]],
-    ["Money leaving", eco.money_leaving == null ? null : -eco.money_leaving, PALETTE[2]],
     ["CO2 cost", eco.co2_cost == null ? null : -eco.co2_cost, PALETTE[4]],
   ].filter(([, v]) => v != null);
   $("#p-econ-note").textContent = net == null ? impactPendingText()
@@ -537,7 +560,7 @@ function renderPredict() {
 /* ----------------------------------------------------------- action list -- */
 const CAND_COLS = ["rank", "season", "origin_icao", "origin_name", "origin_country", "dest_icao", "dest_name", "dest_country",
   "distance_km", "segment", "p_survive", "ev_airline", "ev_airport", "ev_city", "ev_commercial", "flag", "min_incentive",
-  "low_confidence", "net_economic_value"];
+  "low_confidence", "top_pick", "exp_pax", "tourism", "co2_cost", "net_economic_value", "money_leaving", "tourism_balance"];
 const REVIEW_COLS = ["origin_icao", "origin_name", "origin_country", "dest_icao", "dest_name", "dest_country", "segment",
   "months_served", "pax_2024", "pax_2023_same_months", "pax_trend", "load_factor", "flights_per_month", "seats_per_flight",
   "basis", "action", "new_in_2024"];
@@ -548,7 +571,7 @@ function initActions() {
   countryOptions("#a-country");
   const segs = [...new Set(candRows().map((r) => r.segment))].sort();
   $("#a-segment").innerHTML = `<option value="">All</option>` + segs.map((s) => `<option>${esc(s)}</option>`).join("");
-  ["#a-season", "#a-country", "#a-flag", "#a-segment", "#a-lowconf"].forEach((s) =>
+  ["#a-season", "#a-country", "#a-flag", "#a-segment", "#a-lowconf", "#a-top"].forEach((s) =>
     $(s).addEventListener("change", () => { actionLimit = PAGE; renderActions(); }));
   $("#a-search").addEventListener("input", () => { actionLimit = PAGE; renderActions(); });
   $("#a-more").addEventListener("click", () => { actionLimit += PAGE; renderActions(); });
@@ -568,9 +591,11 @@ function initActions() {
 function actionRows() {
   const cc = $("#a-country").value, fl = $("#a-flag").value, sg = $("#a-segment").value;
   const lc = $("#a-lowconf").checked, q = $("#a-search").value.trim().toLowerCase();
+  const top = $("#a-top").checked;
   const match = (r) => !q || [r.origin_icao, r.origin_name, r.origin_city, r.dest_icao, r.dest_name, r.dest_city]
     .some((v) => String(v || "").toLowerCase().includes(q));
-  return bySeason(candRows(), $("#a-season").value)
+  // Top picks are set per season; with "best season" a pair shows its best top-pick season
+  return bySeason(top ? candRows().filter((r) => r.top_pick) : candRows(), $("#a-season").value)
     .filter((r) => (!cc || r.origin_country === cc) && (!fl || r.flag === fl) && (!sg || r.segment === sg)
       && (lc || !r.low_confidence) && match(r))
     .sort((a, b) => a.rank - b.rank);
@@ -583,17 +608,21 @@ function renderActions() {
   $("#cand-badge").innerHTML = placeholderBadge("candidates");
   const showNet = hasAny(rows, "net_economic_value");
   const shown = rows.slice(0, actionLimit);
+  const tp = D.candidates && D.candidates.top_picks_rule;
   $("#a-count").innerHTML = `${fmtInt(rows.length)} routes match; showing ${fmtInt(shown.length)}. Ranked by EV airline + airport;
-    low-confidence routes (regional long-haul) last. Click a route to open it in Predict &amp; what-if.
+    low-confidence routes (regional long-haul) last. ${$("#a-top").checked && tp ? `Top picks: the best ${tp.hub} routes per hub
+    (CPH, OSL, ARN) and the best ${tp.other} per other airport, per season, low-confidence routes left out.` : ""}
+    Net economic value = airline + airport + tourism − CO2 cost. Click a route to open it in Predict &amp; what-if.
     ${showNet ? "" : `<span class="pending">${impactPendingText()}</span>`}`;
   $("#cand-table").innerHTML = `<thead><tr><th>#</th><th>Season</th><th>Origin</th><th>Destination</th><th>Segment</th>
       <th class="num">Distance</th><th class="num">P(survive)</th><th class="num">EV airline + airport</th><th>Flag</th>
-      <th class="num">Minimum incentive</th>${showNet ? `<th class="num">Net economic value</th>` : ""}</tr></thead>
+      <th class="num">Minimum incentive</th>${showNet ? `<th class="num" title="Airline + airport + tourism − CO2 cost (money leaving is shown separately as the tourism balance)">Net economic value</th>` : ""}</tr></thead>
     <tbody>${shown.map((r, i) => `<tr class="clickable" data-o="${r.origin_icao}" data-d="${r.dest_icao}" data-s="${r.season}">
       <td>${i + 1}</td><td>${r.season}</td><td>${withFlag(r.origin_country, r.origin_name)}</td>
       <td>${withFlag(r.dest_country, r.dest_name)}</td><td>${esc(r.segment)}</td><td class="num">${fmtInt(r.distance_km)} km</td>
       <td class="num">${fmtPct(r.p_survive)}</td><td class="num ${signCls(evCommercial(r))}">${fmtEur(evCommercial(r))}</td>
-      <td><span class="pill ${esc(r.flag)}">${esc(String(r.flag).replace("-", " "))}</span>${r.low_confidence
+      <td><span class="pill ${esc(r.flag)}">${esc(String(r.flag).replace("-", " "))}</span>${r.top_pick
+        ? ' <span class="pill top-pick" title="Capacity rule: top 3 per hub, top 1 per other airport, per season">top pick</span>' : ""}${r.low_confidence
         ? ' <span class="pill lowconf" title="Long-haul from a regional airport: outside the model\'s experience">low confidence</span>' : ""}</td>
       <td class="num">${fmtEur(r.min_incentive)}</td>${showNet ? `<td class="num ${signCls(r.net_economic_value)}">${fmtEur(r.net_economic_value)}</td>` : ""}</tr>`).join("")
       || `<tr><td colspan="11">No routes match the filters.</td></tr>`}</tbody>`;
@@ -659,11 +688,59 @@ function renderReview() {
   $("#r-more").style.display = rows.length > shown.length ? "" : "none";
 }
 
+/* Expected passengers lookup and the change to net economic value (09_candidates.py, 4 Dec) */
+function renderExpectedPax(lk) {
+  const card = $("#mc-pax-card");
+  if (!lk || !lk.rows) { card.style.display = "none"; return; }
+  card.style.display = "";
+  $("#mc-pax-note").textContent = `Median passengers in the first 12 months of training launches (2006–2018), by destination segment and
+    whether the origin is a hub. Groups with fewer than ${lk.min_group} launches (*) use the overall median
+    (${fmtInt(lk.overall_survived)} surviving, ${fmtInt(lk.overall_failed)} failed).`;
+  const v = (n, used, fb) => `${fmtInt(used)}${fb ? "*" : ""}`;
+  $("#mc-pax-table").innerHTML = `<thead><tr><th>Destination segment</th><th>Origin</th>
+      <th class="num">Survived: n</th><th class="num">Expected pax</th><th class="num">Failed: n</th><th class="num">Expected pax</th></tr></thead>
+    <tbody>${lk.rows.map((r) => `<tr><td>${esc(r.segment)}</td><td>${r.origin_is_hub ? "hub" : "other"}</td>
+      <td class="num">${r.n_survived}</td><td class="num">${v(r.n_survived, r.used_survived, r.fallback_survived)}</td>
+      <td class="num">${r.n_failed}</td><td class="num">${v(r.n_failed, r.used_failed, r.fallback_failed)}</td></tr>`).join("")}</tbody>`;
+  const items = [
+    ["Expected passengers per route",
+      `Before, every route used one figure (${fmtInt(lk.overall_survived)}). Now the surviving-launch median of the route's group sets airport,
+       city and tourism value, CO2 and jobs, and scales the airline gain (G_air); the failed-launch median scales the airline loss (L_air).
+       G_air and L_air were built as profit or loss per passenger × the overall median, so a fallback group keeps them unchanged.`],
+    ["Net economic value",
+      `Now airline + airport + tourism − CO2 cost. Money leaving (residents' spending abroad) is no longer subtracted: it is not lost because
+       of the route (residents would travel anyway, by another route), and the outbound figure (long holidays incl. package prices) is not like
+       for like with inbound spending (city trips). It is shown separately as the tourism balance (inbound − outbound spending).`],
+    ["What did not change",
+      `The model, its features and the threshold (${(D.metrics && D.metrics.main.expected_value.threshold) ?? "—"}, chosen on validation with the single
+       expected-passengers figure) are unchanged; nothing was refitted or re-tuned. The decision flags now use each route's own expected value.`],
+  ];
+  $("#mc-changes").innerHTML = items.map(([t, x]) => `<li><strong>${esc(t)}</strong>${esc(x.replace(/\s+/g, " "))}</li>`).join("");
+}
+
 /* Where the model fails (step G2, from pipeline/12_failure_patterns.py) */
+function renderDiagnostics(d) {
+  if (!d) { $("#mc-diag").innerHTML = ""; return; }
+  const sgn = (x) => (x >= 0 ? "+" : "") + fmt3(x);
+  const tbl = (title, rows) => `<div><h3>${title}</h3><div class="table-wrap"><table class="diag-table"><thead><tr><th>${title.split(" by ")[1] || ""}</th>
+      <th class="num">Launches</th><th class="num">Failed</th><th class="num">AUC main</th><th class="num">AUC baseline</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr><td>${esc(r.group)}</td><td class="num">${r.n}</td><td class="num">${r.failed}</td>
+      <td class="num">${r.auc_main == null ? "—" : fmt3(r.auc_main)}</td><td class="num">${r.auc_baseline == null ? "—" : fmt3(r.auc_baseline)}</td></tr>`).join("")}</tbody></table></div></div>`;
+  $("#mc-diag").innerHTML = `<div class="nordic-divider" aria-hidden="true"></div>
+    <h3>Post-test diagnostics</h3>
+    <p class="note"><strong>Diagnostics after the single test evaluation:</strong> they describe the result and were not used to choose or change
+      any model, feature or threshold. Test AUC: main ${fmt3(d.auc_test_main)}, baseline ${fmt3(d.auc_test_baseline)}.
+      Main − baseline, paired bootstrap 95% interval (${fmtInt(d.bootstrap_resamples)} resamples): <strong>${sgn(d.auc_diff_ci95[0])} to ${sgn(d.auc_diff_ci95[1])}</strong>;
+      the main model is better in ${fmtPct(d.share_bootstrap_main_better)} of resamples. "—" = every launch in the group survived, so AUC is undefined.
+      Groups are small (7–99 launches), so per-group AUCs are rough.</p>
+    <div class="grid-2">${tbl("Test AUC by launch year", d.by_launch_year)}${tbl("Test AUC by segment", d.by_segment)}</div>`;
+}
+
 function renderFailures(wf) {
   const card = $("#mc-fail-card");
   if (!wf || !wf.tables) { card.style.display = "none"; return; }
   card.style.display = "";
+  renderDiagnostics(wf.post_test_diagnostics);
   $("#mc-fails").innerHTML = `The ${wf.n_errors} biggest test errors are all routes predicted to survive that failed.
     Main causes: origin traffic depressed by COVID, and short routes from large regional airports. Details below.`;
   $("#mc-fail-note").textContent = `${wf.n_test} test launches (the ${wf.n_errors} biggest errors counted separately) and
@@ -746,6 +823,7 @@ function renderModelCard() {
   $("#mc-confusion").innerHTML = `<div></div><div class="head">Predicted survive</div><div class="head">Predicted fail</div>
     <div class="head">Actual survive</div>${cell(cm && cm.tp)}${cell(cm && cm.fn)}
     <div class="head">Actual fail</div>${cell(cm && cm.fp)}${cell(cm && cm.tn)}`;
+  renderExpectedPax(m.expected_pax_lookup);
   renderFailures(m.where_it_fails);
 
   // Threshold curve: realised value on validation by cut-off

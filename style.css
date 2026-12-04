@@ -555,3 +555,8 @@ body { background-color: #EEF7FC; }
   .tab-icon { width: 18px; height: 18px; }
   .page-head h2 { font-size: 1.5rem; }
 }
+
+/* Top pick marker on the action list (capacity rule) */
+.pill.top-pick { color: #0b4f7a; background: var(--ice-pale, #EAF6FD); border-color: var(--glacier); }
+/* Lines shown beside the money total in the EV table */
+#p-ev tr.beside-line td { color: #3d5470; font-size: .88rem; border-top: 1px dashed var(--ice); }

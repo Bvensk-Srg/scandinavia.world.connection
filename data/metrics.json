@@ -1479,6 +1479,229 @@
           }
         ]
       }
+    },
+    "post_test_diagnostics": {
+      "note": "Diagnostics computed after the single test evaluation (step G1). They describe the result; no model, feature or threshold was chosen or changed using them.",
+      "auc_test_main": 0.462,
+      "auc_test_baseline": 0.766,
+      "auc_diff_ci95": [
+        -0.45,
+        -0.154
+      ],
+      "share_bootstrap_main_better": 0.0,
+      "bootstrap_resamples": 2000,
+      "by_launch_year": [
+        {
+          "group": "2022",
+          "n": 99,
+          "failed": 18,
+          "auc_main": 0.397,
+          "auc_baseline": 0.772
+        },
+        {
+          "group": "2023",
+          "n": 29,
+          "failed": 9,
+          "auc_main": 0.622,
+          "auc_baseline": 0.817
+        }
+      ],
+      "by_segment": [
+        {
+          "group": "Core network & hubs",
+          "n": 60,
+          "failed": 6,
+          "auc_main": 0.302,
+          "auc_baseline": 0.84
+        },
+        {
+          "group": "Secondary European cities",
+          "n": 27,
+          "failed": 9,
+          "auc_main": 0.407,
+          "auc_baseline": 0.728
+        },
+        {
+          "group": "Long-haul gateways",
+          "n": 10,
+          "failed": 0,
+          "auc_main": null,
+          "auc_baseline": null
+        },
+        {
+          "group": "Emerging new destinations",
+          "n": 13,
+          "failed": 2,
+          "auc_main": 0.273,
+          "auc_baseline": 0.818
+        },
+        {
+          "group": "Scandinavia",
+          "n": 11,
+          "failed": 5,
+          "auc_main": 0.533,
+          "auc_baseline": 0.5
+        },
+        {
+          "group": "Not served in 2024",
+          "n": 7,
+          "failed": 5,
+          "auc_main": 0.6,
+          "auc_baseline": 0.6
+        }
+      ]
     }
+  },
+  "expected_pax_lookup": {
+    "note": "Median first-12-month passengers of training launches by destination segment x origin_is_hub. Groups with fewer than 10 launches use the overall median. 'survived' sets airport, city, tourism, CO2, jobs and G_air; 'failed' sets L_air.",
+    "min_group": 10,
+    "overall_survived": 37143.5,
+    "overall_failed": 23163.0,
+    "rows": [
+      {
+        "segment": "Core network & hubs",
+        "origin_is_hub": 0,
+        "n_survived": 153,
+        "median_survived": 29829.0,
+        "fallback_survived": false,
+        "used_survived": 29829.0,
+        "n_failed": 36,
+        "median_failed": 21052.0,
+        "fallback_failed": false,
+        "used_failed": 21052.0
+      },
+      {
+        "segment": "Core network & hubs",
+        "origin_is_hub": 1,
+        "n_survived": 26,
+        "median_survived": 90057.5,
+        "fallback_survived": false,
+        "used_survived": 90057.5,
+        "n_failed": 7,
+        "median_failed": 80825.0,
+        "fallback_failed": true,
+        "used_failed": 23163.0
+      },
+      {
+        "segment": "Emerging new destinations",
+        "origin_is_hub": 0,
+        "n_survived": 11,
+        "median_survived": 28295.0,
+        "fallback_survived": false,
+        "used_survived": 28295.0,
+        "n_failed": 5,
+        "median_failed": 20420.0,
+        "fallback_failed": true,
+        "used_failed": 23163.0
+      },
+      {
+        "segment": "Emerging new destinations",
+        "origin_is_hub": 1,
+        "n_survived": 3,
+        "median_survived": 82089.0,
+        "fallback_survived": true,
+        "used_survived": 37143.5,
+        "n_failed": 1,
+        "median_failed": 78862.0,
+        "fallback_failed": true,
+        "used_failed": 23163.0
+      },
+      {
+        "segment": "Long-haul gateways",
+        "origin_is_hub": 0,
+        "n_survived": 2,
+        "median_survived": 22399.0,
+        "fallback_survived": true,
+        "used_survived": 37143.5,
+        "n_failed": 4,
+        "median_failed": 22373.0,
+        "fallback_failed": true,
+        "used_failed": 23163.0
+      },
+      {
+        "segment": "Long-haul gateways",
+        "origin_is_hub": 1,
+        "n_survived": 21,
+        "median_survived": 112460.0,
+        "fallback_survived": false,
+        "used_survived": 112460.0,
+        "n_failed": 1,
+        "median_failed": 81018.0,
+        "fallback_failed": true,
+        "used_failed": 23163.0
+      },
+      {
+        "segment": "Not served in 2024",
+        "origin_is_hub": 0,
+        "n_survived": 64,
+        "median_survived": 29979.5,
+        "fallback_survived": false,
+        "used_survived": 29979.5,
+        "n_failed": 33,
+        "median_failed": 23652.0,
+        "fallback_failed": false,
+        "used_failed": 23652.0
+      },
+      {
+        "segment": "Not served in 2024",
+        "origin_is_hub": 1,
+        "n_survived": 16,
+        "median_survived": 91281.0,
+        "fallback_survived": false,
+        "used_survived": 91281.0,
+        "n_failed": 3,
+        "median_failed": 92680.0,
+        "fallback_failed": true,
+        "used_failed": 23163.0
+      },
+      {
+        "segment": "Scandinavia (not segmented)",
+        "origin_is_hub": 0,
+        "n_survived": 37,
+        "median_survived": 30359.0,
+        "fallback_survived": false,
+        "used_survived": 30359.0,
+        "n_failed": 10,
+        "median_failed": 18621.0,
+        "fallback_failed": false,
+        "used_failed": 18621.0
+      },
+      {
+        "segment": "Scandinavia (not segmented)",
+        "origin_is_hub": 1,
+        "n_survived": 5,
+        "median_survived": 76137.0,
+        "fallback_survived": true,
+        "used_survived": 37143.5,
+        "n_failed": 4,
+        "median_failed": 25031.0,
+        "fallback_failed": true,
+        "used_failed": 23163.0
+      },
+      {
+        "segment": "Secondary European cities",
+        "origin_is_hub": 0,
+        "n_survived": 74,
+        "median_survived": 34834.0,
+        "fallback_survived": false,
+        "used_survived": 34834.0,
+        "n_failed": 17,
+        "median_failed": 23823.0,
+        "fallback_failed": false,
+        "used_failed": 23823.0
+      },
+      {
+        "segment": "Secondary European cities",
+        "origin_is_hub": 1,
+        "n_survived": 26,
+        "median_survived": 87031.5,
+        "fallback_survived": false,
+        "used_survived": 87031.5,
+        "n_failed": 6,
+        "median_failed": 77942.5,
+        "fallback_failed": true,
+        "used_failed": 23163.0
+      }
+    ]
   }
 }
