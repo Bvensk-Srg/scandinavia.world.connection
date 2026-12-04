@@ -1,52 +1,77 @@
 {
-  "_note": "Money assumptions for SPEC section 7. Values and sources are filled in by the author; sources are never invented. The wider economic impact figures (SPEC 7b) are added in step F3.",
+  "_note": "Money assumptions for SPEC section 7. Values sourced from public reports (see each item). Airline gain/loss are derived proxies, not published per-route figures; test them with a +/-50% sensitivity check. Passenger counts (Eurostat, airports) include arrivals AND departures, so one visitor trip = 2 passengers.",
   "currency": "EUR",
-  "price_year": null,
+  "price_year": 2024,
   "items": [
     {
       "key": "G_air",
       "label": "Airline gain if the route survives",
       "party": "airline",
-      "value": null,
+      "value": 225000,
       "unit": "EUR per route (first 12 months)",
-      "source": "TODO",
-      "used_in": "EV_airline = p * G_air - (1 - p) * L_air"
+      "source": "Norwegian Air Shuttle Q4/FY2024 report (EBIT NOK 1,873m, revenue NOK 35.3bn, 22.6m + 3.8m Wideroe passengers); SAS Annual Report FY2025 (revenue MSEK 49,106, EBIT MSEK 3,030, 28.3m passengers). Proxy: no airline publishes per-route profit.",
+      "used_in": "EV_airline = p * G_air - (1 - p) * L_air",
+      "derivation": "Profit per passenger ~EUR 6.1 (Norwegian 2024 EBIT margin 5.3% x revenue per passenger ~EUR 115) x median first-12-month passengers of surviving training launches (37,013, from launches.csv + route_month.csv). Training launches only (period == 'train'); medians from other window definitions differ by <0.5% (36,862-37,144).",
+      "range": "EUR 6-10 per passenger (SAS FY2025: 6.2% margin, ~EUR 152/pax incl. long-haul) -> ~EUR 225k-370k"
     },
     {
       "key": "L_air",
       "label": "Airline loss if the route fails",
       "party": "airline",
-      "value": null,
+      "value": 375000,
       "unit": "EUR per failed route",
-      "source": "TODO",
-      "used_in": "EV_airline = p * G_air - (1 - p) * L_air; minimum incentive brings EV_airline to 0"
+      "source": "Proxy margin from loss-making periods: Norwegian Q1 2024 EBIT margin -12.4%; SAS Q2 FY2024 (Feb-Apr 2024) EBIT margin -15.2%. No public per-route loss figure exists; label as assumption.",
+      "used_in": "EV_airline = p * G_air - (1 - p) * L_air; minimum incentive brings EV_airline to 0",
+      "derivation": "Loss per passenger ~EUR 16 (-14% margin x EUR 115 revenue/pax) x median first-12-month passengers of failed training launches (23,163). Training launches only.",
+      "range": "-12% to -15% margin -> ~EUR 320k-400k"
     },
     {
       "key": "airport_charge_per_pax",
       "label": "Airport charge (income) per passenger",
       "party": "airport",
-      "value": null,
+      "value": 13.8,
       "unit": "EUR per passenger",
-      "source": "TODO",
-      "used_in": "EV_airport = p * airport_charge_per_pax * expected_pax"
+      "source": "Copenhagen Airports A/S, Annual report / press release 2024. Billund, Aalborg and Aarhus do not publish aeronautical revenue separately, so CPH is used as a proxy for all airports (regional airports may charge less).",
+      "used_in": "EV_airport = p * airport_charge_per_pax * expected_pax",
+      "derivation": "CPH 2024 aeronautical revenue DKK 3,068m / 29.9m passengers = DKK 102.6 per passenger.",
+      "range": "Add ~EUR 9/pax if non-aeronautical income (shops, parking: DKK 2,002m) is included.",
+      "limitation": "Copenhagen value used for all airports: likely an upper bound for regional airports (Billund, Aalborg, Aarhus, smaller Norwegian/Swedish airports)."
     },
     {
       "key": "inbound_share",
       "label": "Share of passengers who are visitors (inbound)",
       "party": "city",
-      "value": null,
+      "value": 0.47,
       "unit": "share of passengers (0-1)",
-      "source": "TODO",
-      "used_in": "EV_city = p * inbound_share * visitor_spend_per_trip * expected_pax"
+      "source": "Avinor / TOI, Reisevaner på fly 2023 (RVU 2023). Norway used as proxy for DK and SE (no equivalent public survey found). 92% of departing passengers from Danish airports were international in 2024 (Statistics Denmark).",
+      "used_in": "EV_city = p * inbound_share * (expected_pax / 2) * visitor_spend_per_trip",
+      "derivation": "Share of passengers on international flights to/from Norway who live abroad (2023). Use 0.18 for domestic routes (see inbound_share_domestic).",
+      "range": "0.37 (2013) to 0.47 (2023)"
     },
     {
       "key": "visitor_spend_per_trip",
       "label": "Visitor spending per trip",
       "party": "city",
-      "value": null,
+      "value": 700,
       "unit": "EUR per trip",
-      "source": "TODO",
-      "used_in": "EV_city = p * inbound_share * visitor_spend_per_trip * expected_pax"
+      "source": "VisitDenmark, Turisternes døgnforbrug 2022; Wonderful Copenhagen/VisitDenmark, Storbyturismen i København (2.5 nights). Same method used by Aarhus Airport to estimate visitor spending (DKK 620m).",
+      "used_in": "EV_city = p * inbound_share * (expected_pax / 2) * visitor_spend_per_trip",
+      "derivation": "Foreign city tourists in Denmark spend DKK 2,100 per day x 2.5 nights average stay in Copenhagen = DKK 5,250 per trip. Divide expected passengers by 2 (one trip = arrival + departure).",
+      "range": "EUR 640-700 (newer VisitDenmark city report: DKK 1,900/day). Business visitors: DKK 3,300/day.",
+      "limitation": "Copenhagen city-tourist spending used for all destinations: likely an upper bound for regional airports and coast/nature tourism (VisitDenmark: foreign coast and nature tourists spend about DKK 1,050/day vs DKK 2,100 for city tourists). Price year 2022."
+    },
+    {
+      "key": "inbound_share_domestic",
+      "label": "Share of passengers who are visitors (domestic routes)",
+      "party": "city",
+      "value": 0.18,
+      "unit": "share of passengers (0-1)",
+      "derivation": "18% of domestic flights in Norway are made by people living abroad (2023).",
+      "range": "",
+      "source": "Avinor / TOI, Reisevaner på fly 2023 (RVU 2023).",
+      "used_in": "Replaces inbound_share for domestic routes in EV_city"
     }
-  ]
+  ],
+  "fx_note": "Converted at approx. 2024 average rates: 7.46 DKK, 11.63 NOK, 11.43 SEK per EUR (check exact ECB 2024 averages).",
+  "price_year_note": "Mixed price years: base year 2024 (CPH 2024, Norwegian 2024, Avinor RVU 2023), but SAS figures are FY2025 (Nov 2024-Oct 2025) and VisitDenmark spending is from 2022. Not inflation-adjusted; stated as a limitation on the Model card."
 }
