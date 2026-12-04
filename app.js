@@ -204,22 +204,39 @@ function renderSegments() {
 }
 
 /* ---------------------------------------------------- model in the browser -- */
-// Gradient boosting: each tree is a list of nodes {f, t, l, r} (split) or {v} (leaf).
+// Gradient boosting exported by pipeline/07b_export_model.py (site/data/model.json).
+// Each tree is a list of nodes: split {f, t, l, r} or leaf {v}.
 // Prediction = sigmoid(init_log_odds + learning_rate * sum of leaf values).
-// Exact format is fixed in step F1 when the model is exported.
-function predictProba(features) {
-  const m = D.model;
+// `features` is an object of feature values; dest_is_<CC> flags are filled from
+// features.dest_country when not given. Values are rounded to float32 before
+// comparing, exactly as scikit-learn does, so results match Python.
+function featureVector(features, m) {
+  return m.feature_order.map((name) => {
+    if (name.startsWith("dest_is_") && features[name] === undefined) {
+      return String(features.dest_country || "").toUpperCase() === name.slice(8) ? 1 : 0;
+    }
+    return Number(features[name]);
+  });
+}
+
+function predictProbaWith(m, features) {
   if (!m || !m.trees || m.trees.length === 0) return null;
+  const x = featureVector(features, m).map(Math.fround);
+  if (x.some((v) => Number.isNaN(v))) return null;   // a feature is missing
   let z = m.init_log_odds;
   for (const tree of m.trees) {
     let i = 0;
     while (tree[i].v === undefined) {
       const n = tree[i];
-      i = features[m.feature_order[n.f]] <= n.t ? n.l : n.r;
+      i = x[n.f] <= n.t ? n.l : n.r;
     }
     z += m.learning_rate * tree[i].v;
   }
   return 1 / (1 + Math.exp(-z));
+}
+
+function predictProba(features) {
+  return predictProbaWith(D.model, features);
 }
 
 function drivers(features) {
@@ -245,6 +262,7 @@ const FEATURE_INPUTS = {
   domestic: { label: "Domestic (1/0)", type: "number", min: 0, max: 1 },
   intra_scandi: { label: "Intra-Scandinavian (1/0)", type: "number", min: 0, max: 1 },
   previously_served: { label: "Previously served (1/0)", type: "number", min: 0, max: 1 },
+  dest_country: { label: "Destination country (ISO-2)", type: "text" },   // becomes dest_is_<CC> flags
 };
 
 function initPredict() {
@@ -259,7 +277,7 @@ function initPredict() {
   };
   fillDest();
 
-  const order = (D.model && D.model.feature_order) || Object.keys(FEATURE_INPUTS);
+  const order = Object.keys(FEATURE_INPUTS);   // dest_is_<CC> flags come from dest_country
   $("#p-features").innerHTML = order.map((f) => {
     const s = FEATURE_INPUTS[f] || { label: f, type: "number" };
     const attrs = ["min", "max", "step"].filter((a) => s[a] !== undefined).map((a) => `${a}="${s[a]}"`).join(" ");
@@ -291,7 +309,9 @@ function renderPredict() {
   const r = currentRoute();
   $("#p-route").innerHTML = r ? `${withFlag(r.origin_country, r.origin_name)} &nbsp;→&nbsp; ${withFlag(r.dest_country, r.dest_name)}` : "No route selected";
   const feats = {};
-  document.querySelectorAll("#p-features input").forEach((el) => { feats[el.dataset.feature] = el.value === "" ? NaN : Number(el.value); });
+  document.querySelectorAll("#p-features input").forEach((el) => {
+    feats[el.dataset.feature] = el.type === "text" ? el.value.trim() : el.value === "" ? NaN : Number(el.value);
+  });
 
   // Probability: browser model if exported; otherwise the candidate's stored score
   const pModel = predictProba(feats);
