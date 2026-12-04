@@ -64,23 +64,30 @@
         </label>
         <label>Season
           <select id="f-season">
-            <option value="">All</option><option value="summer">Summer (Apr–Oct)</option><option value="winter">Winter</option>
+            <option value="">Best season per route</option><option value="summer">Summer launch (April)</option><option value="winter">Winter launch (November)</option>
           </select>
         </label>
         <label class="toggle">
           <input type="checkbox" id="f-city"> <span>Include city value</span>
         </label>
-        <div id="f-flags" class="filter-flags" aria-hidden="true"></div>
+        <div id="f-flags" class="filter-flags"></div>
       </div>
 
       <div id="kpis" class="kpis"></div>
+
+      <div class="card">
+        <h2>Expected value by origin airport</h2>
+        <p class="note" id="origin-chart-note">Sum over candidate routes from each airport (top 15).</p>
+        <canvas id="chart-origins" height="110"></canvas>
+      </div>
 
       <div class="card">
         <div class="card-head">
           <h2>Wider economic impact by city</h2>
           <span id="impact-badge"></span>
         </div>
-        <p class="note">Estimates linked to routes, not proven causal effects. Jobs are shown beside the money totals, never added to them.</p>
+        <p class="note">Estimates linked to routes, not proven causal effects. Jobs are shown beside the money totals, never added to them.
+          <span id="impact-pending"></span></p>
         <div class="table-wrap"><table id="impact-table"></table></div>
       </div>
     </section>
@@ -104,13 +111,17 @@
           <div class="form-row">
             <label>Origin <select id="p-origin"></select></label>
             <label>Destination <select id="p-dest"></select></label>
+            <label>Launch season <select id="p-season">
+              <option value="summer">Summer (April 2025)</option><option value="winter">Winter (November 2025)</option></select></label>
           </div>
           <div id="p-route" class="route-line"></div>
-          <h3>Edit features</h3>
+          <div class="card-head"><h3>Edit features</h3><button class="btn btn-ghost" id="p-reset">Reset to route values</button></div>
           <div id="p-features" class="feature-grid"></div>
           <h3>Incentive offered by the airport</h3>
-          <input type="range" id="p-incentive" min="0" max="2000000" step="25000" value="0">
+          <input type="range" id="p-incentive" min="0" max="400000" step="5000" value="0" aria-label="Incentive in EUR">
           <div class="slider-value">EUR <span id="p-incentive-val">0</span></div>
+          <p class="note" id="p-incentive-note"></p>
+          <button class="btn btn-ghost" id="p-set-min">Set to minimum incentive</button>
         </div>
         <div class="card">
           <div class="kpis compact">
@@ -123,6 +134,7 @@
           <h3>Expected value per party</h3>
           <div class="table-wrap"><table id="p-ev"></table></div>
           <h3>Economic effects</h3>
+          <p class="note" id="p-econ-note"></p>
           <canvas id="chart-econ" height="120"></canvas>
         </div>
       </div>
@@ -140,7 +152,23 @@
           <span id="cand-badge"></span>
           <button class="btn" id="dl-cand">Download CSV</button>
         </div>
+        <div class="filters">
+          <label>Season
+            <select id="a-season"><option value="">Best season per route</option><option value="summer">Summer launch</option><option value="winter">Winter launch</option></select>
+          </label>
+          <label>Origin country <select id="a-country"><option value="">All</option></select></label>
+          <label>Flag
+            <select id="a-flag"><option value="">All</option><option value="commercial">Commercial</option>
+              <option value="public-support">Public support</option><option value="skip">Skip</option></select>
+          </label>
+          <label>Segment <select id="a-segment"><option value="">All</option></select></label>
+          <label>Search airport <input type="text" id="a-search" placeholder="e.g. Aalborg, EGLL"></label>
+          <label class="toggle"><input type="checkbox" id="a-lowconf" checked> <span>Show low-confidence routes</span></label>
+          <div id="a-flags" class="filter-flags"></div>
+        </div>
+        <p class="note" id="a-count"></p>
         <div class="table-wrap"><table id="cand-table"></table></div>
+        <button class="btn btn-ghost" id="a-more">Show 100 more</button>
       </div>
       <div id="sub-review" class="subpanel card">
         <div class="card-head">
@@ -165,11 +193,25 @@
         </div>
         <div class="card">
           <h2>Confusion matrix at the chosen threshold</h2>
+          <p class="note" id="mc-confusion-note"></p>
           <div id="mc-confusion" class="confusion"></div>
           <h3>Where the model fails</h3>
           <p id="mc-fails" class="note">Filled in after the final test evaluation (step G2).</p>
         </div>
       </div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Choosing the threshold</h2>
+          <p class="note" id="mc-threshold-note"></p>
+          <canvas id="chart-threshold" height="190"></canvas>
+        </div>
+        <div class="card">
+          <h2>What the model uses</h2>
+          <p class="note">Feature importance of the gradient boosting model (share of total, fit data).</p>
+          <canvas id="chart-importance" height="190"></canvas>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-head"><h2>Assumptions</h2><span id="assump-badge"></span></div>
         <div class="table-wrap"><table id="mc-assumptions"></table></div>
@@ -179,6 +221,11 @@
         <ul class="limits">
           <li>No airline-level detail: survival means the airport pair keeps service from any airline.</li>
           <li>Data ends in 2024; some candidates may have launched in 2025–26.</li>
+          <li>Both models are only slightly better than chance on validation (AUC 0.54 vs 0.51; the difference is not significant). Treat the survival probability as a rough guide.</li>
+          <li>Because the airport's charge income is large, the break-even probability is low (0.34): almost every route clears it, so the real decision is the size of the incentive, not whether to launch.</li>
+          <li>Long-haul routes from regional airports are outside the model's experience (5 training examples) and are marked "low confidence".</li>
+          <li>All routes use the same expected passengers (37,144 in the first year), so EV mainly ranks routes by survival probability.</li>
+          <li>Many launches in the data start in January, which partly reflects routes entering Eurostat's tables rather than real launches.</li>
           <li>Money figures are sourced assumptions, not company data.</li>
           <li>COVID years excluded; launches whose follow-up window reaches March 2020 are reported separately.</li>
           <li>Eurostat hides Norwegian domestic routes from April 2022; airport features leave Norwegian domestic traffic out in every period.</li>

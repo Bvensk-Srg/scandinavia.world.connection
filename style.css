@@ -251,3 +251,18 @@ footer { max-width: 1320px; margin: 0 auto; padding: 0 1.5rem 2rem; color: #3d54
 
 /* Low-confidence marker on the action list (regional long-haul) */
 .pill.lowconf { color: #8f3a22; background: transparent; border: 1px dashed var(--ember); font-weight: 500; }
+
+/* F2: secondary buttons, filter chips, action-list filters */
+.btn-ghost { background: transparent; color: var(--fjord); border: 1px solid var(--ice); }
+.btn-ghost:hover, .btn-ghost:focus-visible { background: var(--frost); color: var(--nordic-night); }
+#a-more { margin-top: .75rem; }
+#p-set-min { margin-top: .25rem; }
+.chip { display: inline-flex; align-items: center; white-space: nowrap; font-size: .82rem; padding: .15rem .55rem; border: 1px solid var(--ice); border-radius: 999px; background: #fff; color: var(--nordic-night); }
+#sub-new .filters { margin: .25rem 0 .5rem; }
+#a-search { min-width: 180px; }
+.pending { color: #3d5470; font-style: italic; }
+.seg-card .means { font-size: .8rem; color: #3d5470; margin-top: .4rem; }
+#cand-table tr.clickable { cursor: pointer; }
+#cand-table tr.clickable:hover td { background: rgba(168, 216, 240, .25); }
+.btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+#modelcard .grid-2 { align-items: start; }

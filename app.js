@@ -16,6 +16,9 @@ const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmtInt = (x) => (x == null || isNaN(x) ? "—" : Math.round(x).toLocaleString("en-GB"));
 const fmtEur = (x) => (x == null || isNaN(x) ? "—" : "EUR " + (Math.round(x) || 0).toLocaleString("en-GB"));  // || 0 avoids "-0"
+// Short money format for big totals in KPI tiles: EUR 1.36 bn / EUR 33.9 M
+const fmtEurShort = (x) => (x == null || isNaN(x) ? "—" : Math.abs(x) >= 1e9 ? `EUR ${(x / 1e9).toFixed(2)} bn`
+  : Math.abs(x) >= 1e7 ? `EUR ${(x / 1e6).toFixed(1)} M` : fmtEur(x));
 const fmtPct = (x, d = 0) => (x == null || isNaN(x) ? "—" : (x * 100).toFixed(d) + "%");
 const fmt3 = (x) => (x == null || isNaN(x) ? "—" : Number(x).toFixed(3));
 const signCls = (x) => (x > 0 ? "pos" : x < 0 ? "neg" : "");
@@ -101,7 +104,7 @@ function expandCandidates(c) {
   const featCols = new Set(c.feature_columns || []);
   const rows = c.data.map((arr) => {
     const r = { features: {} };
-    c.columns.forEach((col, i) => { if (featCols.has(col)) r.features[col] = arr[i]; else r[col] = arr[i]; });
+    c.columns.forEach((col, i) => { if (featCols.has(col)) r.features[col] = arr[i]; r[col] = arr[i]; });
     const [on, oc, occ] = ap[r.origin_icao] || [r.origin_icao, "", ""];
     const [dn, dc, dcc] = ap[r.dest_icao] || [r.dest_icao, "", ""];
     Object.assign(r, { origin_name: on, origin_city: oc, origin_country: occ, dest_name: dn, dest_city: dc, dest_country: dcc });
@@ -137,15 +140,32 @@ function initTabs() {
 const candRows = () => (D.candidates && D.candidates.rows) || [];
 const evCommercial = (r) => (r.ev_airline || 0) + (r.ev_airport || 0);
 const evTotal = (r, city) => evCommercial(r) + (city ? r.ev_city || 0 : 0);
+const pairKey = (r) => r.origin_icao + "|" + r.dest_icao;
+const chip = (cc, text) => `<span class="chip">${withFlag(cc, text)}</span>`;
+const hasAny = (rows, key) => rows.some((r) => r[key] != null);
+const IMPACT_PENDING = "Tourism spending, money leaving, CO2 cost, jobs and net economic value are added in step F3.";
+
+/* Each pair is scored for a summer (April) and a winter (November) launch.
+   season "" = keep the season with the higher commercial EV for each pair. */
+function bySeason(rows, season) {
+  if (season) return rows.filter((r) => r.season === season);
+  const best = new Map();
+  for (const r of rows) {
+    const b = best.get(pairKey(r));
+    if (!b || evCommercial(r) > evCommercial(b)) best.set(pairKey(r), r);
+  }
+  return [...best.values()];
+}
+
+function countryOptions(sel) {
+  $(sel).innerHTML = `<option value="">All</option>` +
+    ["DK", "SE", "NO"].map((c) => `<option value="${c}">${COUNTRY_NAMES[c]}</option>`).join("");
+}
 
 /* --------------------------------------------------------------- overview -- */
 function initOverview() {
   const rows = candRows();
-  const countries = ["DK", "SE", "NO"];
-  $("#f-country").innerHTML = `<option value="">All</option>` +
-    countries.map((c) => `<option value="${c}">${COUNTRY_NAMES[c]}</option>`).join("");
-  $("#f-flags").innerHTML = countries.map(flag).join("");
-
+  countryOptions("#f-country");
   const fillOrigins = () => {
     const cc = $("#f-country").value;
     const origins = [...new Map(rows.filter((r) => !cc || r.origin_country === cc)
@@ -160,66 +180,125 @@ function initOverview() {
 }
 
 function filteredCandidates() {
-  const cc = $("#f-country").value, o = $("#f-origin").value, s = $("#f-season").value;
-  return candRows().filter((r) => (!cc || r.origin_country === cc) && (!o || r.origin_icao === o) && (!s || r.season === s));
+  const cc = $("#f-country").value, o = $("#f-origin").value;
+  return bySeason(candRows(), $("#f-season").value)
+    .filter((r) => (!cc || r.origin_country === cc) && (!o || r.origin_icao === o));
 }
 
 function renderOverview() {
   const rows = filteredCandidates();
   const city = $("#f-city").checked;
-  const b = D.metrics && D.metrics.baseline;
-  const nLaunch = b ? b.n_fit + b.n_validation : null;
+  const cc = $("#f-country").value, o = $("#f-origin").value;
+
+  // Flags of the current selection, next to the filters
+  const sel = o ? candRows().find((r) => r.origin_icao === o) : null;
+  $("#f-flags").innerHTML = sel ? chip(sel.origin_country, sel.origin_name)
+    : cc ? chip(cc, COUNTRY_NAMES[cc]) : ["DK", "SE", "NO"].map((c) => chip(c, COUNTRY_NAMES[c])).join("");
+
   const count = (f) => rows.filter((r) => r.flag === f).length;
   const total = rows.reduce((s, r) => s + evTotal(r, city), 0);
-
+  const meanP = rows.length ? rows.reduce((s, r) => s + r.p_survive, 0) / rows.length : null;
+  const needInc = rows.filter((r) => r.min_incentive > 0);
   const kpi = (label, value, sub = "") =>
     `<div class="kpi"><span class="kpi-label">${label}</span><span class="kpi-value">${value}</span><span class="kpi-sub">${sub}</span></div>`;
   $("#kpis").innerHTML = [
-    kpi("Training launches", fmtInt(nLaunch), "2006–2018, labelled"),
-    kpi("Candidate routes", fmtInt(rows.length), `${placeholderBadge("candidates")}`),
-    kpi("Commercial / public-support / skip", `${count("commercial")} / ${count("public-support")} / ${count("skip")}`, "flags per SPEC 7"),
-    kpi(city ? "Total EV incl. city value" : "Total commercial EV", fmtEur(total), city ? "airline + airport + city" : "airline + airport"),
+    kpi("Candidate new routes", fmtInt(rows.length), "airport pairs with no service in 2024"),
+    kpi("Commercial / public support / skip", `${count("commercial")} / ${count("public-support")} / ${count("skip")}`, "decision flag per route"),
+    kpi("Mean survival probability", fmtPct(meanP), "service still running 12–15 months after launch"),
+    kpi("Routes needing an incentive", fmtInt(needInc.length),
+      `airline expects a loss; total minimum incentive ${fmtEurShort(needInc.reduce((s, r) => s + r.min_incentive, 0))}`),
+    kpi(city ? "Expected value incl. city" : "Commercial expected value", fmtEurShort(total),
+      city ? "airline + airport + city, all routes" : "airline + airport, all routes"),
   ].join("");
 
-  // Economic impact by origin city
+  // Chart: expected value by origin airport (top 15)
+  const byOrigin = new Map();
+  rows.forEach((r) => {
+    const g = byOrigin.get(r.origin_icao) || { name: r.origin_name, airline: 0, airport: 0, city: 0 };
+    g.airline += r.ev_airline; g.airport += r.ev_airport; g.city += r.ev_city || 0;
+    byOrigin.set(r.origin_icao, g);
+  });
+  const top = [...byOrigin.values()].sort((a, b) => (b.airline + b.airport + (city ? b.city : 0)) - (a.airline + a.airport + (city ? a.city : 0))).slice(0, 15);
+  const ds = [
+    { label: "Airline", data: top.map((g) => g.airline / 1e6), backgroundColor: PALETTE[0] },
+    { label: "Airport", data: top.map((g) => g.airport / 1e6), backgroundColor: PALETTE[1] },
+  ];
+  if (city) ds.push({ label: "City value", data: top.map((g) => g.city / 1e6), backgroundColor: PALETTE[3] });
+  makeChart("chart-origins", {
+    type: "bar",
+    data: { labels: top.map((g) => g.name), datasets: ds },
+    options: baseOptions({ indexAxis: "y",
+      scales: { x: { stacked: true, title: { display: true, text: "EUR million" }, grid: { color: "#E6F0F7" } }, y: { stacked: true, grid: { display: false } } } }),
+  });
+  $("#origin-chart-note").textContent = "Sum of expected value if every candidate route from the airport were launched (top 15). " +
+    "It shows where the opportunities are, not a plan.";
+
+  // Wider economic impact by origin city
+  const showImpact = hasAny(rows, "net_economic_value");
   const byCity = new Map();
   rows.forEach((r) => {
     const k = r.origin_city || r.origin_name;
-    const g = byCity.get(k) || { city: k, cc: r.origin_country, routes: 0, tourism: 0, money_leaving: 0, co2_cost: 0, net: 0, jobs: 0 };
-    g.routes += 1; g.tourism += r.tourism || 0; g.money_leaving += r.money_leaving || 0;
+    const g = byCity.get(k) || { city: k, cc: r.origin_country, routes: 0, commercial: 0, support: 0, ev: 0, evCity: 0, p: 0,
+      tourism: 0, money_leaving: 0, co2_cost: 0, net: 0, jobs: 0 };
+    g.routes += 1; g.p += r.p_survive; g.ev += evCommercial(r); g.evCity += r.ev_city || 0;
+    if (r.flag === "commercial") g.commercial += 1;
+    if (r.flag === "public-support") g.support += 1;
+    g.tourism += r.tourism || 0; g.money_leaving += r.money_leaving || 0;
     g.co2_cost += r.co2_cost || 0; g.net += r.net_economic_value || 0; g.jobs += r.jobs || 0;
     byCity.set(k, g);
   });
   $("#impact-badge").innerHTML = placeholderBadge("candidates");
-  const list = [...byCity.values()].sort((a, b) => b.net - a.net);
-  $("#impact-table").innerHTML = `<thead><tr><th>City</th><th class="num">Routes</th><th class="num">Tourism spending</th>
-      <th class="num">Money leaving</th><th class="num">CO2 cost</th><th class="num">Net economic value</th><th class="num">Jobs (not in total)</th></tr></thead>
+  $("#impact-pending").innerHTML = showImpact ? "" : `<span class="pending">${IMPACT_PENDING}</span>`;
+  const list = [...byCity.values()].sort((a, b) => (showImpact ? b.net - a.net : (b.ev + (city ? b.evCity : 0)) - (a.ev + (city ? a.evCity : 0))));
+  const impactHead = showImpact ? `<th class="num">Tourism spending</th><th class="num">Money leaving</th><th class="num">CO2 cost</th>
+      <th class="num">Net economic value</th><th class="num">Jobs (not in total)</th>` : "";
+  const impactCells = (g) => showImpact ? `<td class="num">${fmtEur(g.tourism)}</td><td class="num neg">${fmtEur(-g.money_leaving)}</td>
+      <td class="num neg">${fmtEur(-g.co2_cost)}</td><td class="num ${signCls(g.net)}">${fmtEur(g.net)}</td><td class="num">${fmtInt(g.jobs)}</td>` : "";
+  const nCols = 6 + (city ? 1 : 0) + (showImpact ? 5 : 0);
+  $("#impact-table").innerHTML = `<thead><tr><th>City</th><th class="num">Candidate routes</th><th class="num">Commercial</th>
+      <th class="num">Public support</th><th class="num">Mean P(survive)</th><th class="num">EV airline + airport</th>
+      ${city ? `<th class="num">City value (visitor spending)</th>` : ""}${impactHead}</tr></thead>
     <tbody>${list.map((g) => `<tr><td>${withFlag(g.cc, g.city)}</td><td class="num">${g.routes}</td>
-      <td class="num">${fmtEur(g.tourism)}</td><td class="num neg">${fmtEur(-g.money_leaving)}</td>
-      <td class="num neg">${fmtEur(-g.co2_cost)}</td><td class="num ${signCls(g.net)}">${fmtEur(g.net)}</td>
-      <td class="num">${fmtInt(g.jobs)}</td></tr>`).join("") || `<tr><td colspan="7">No candidates match the filters.</td></tr>`}</tbody>`;
+      <td class="num">${g.commercial}</td><td class="num">${g.support}</td><td class="num">${fmtPct(g.p / g.routes)}</td>
+      <td class="num ${signCls(g.ev)}">${fmtEur(g.ev)}</td>${city ? `<td class="num ${signCls(g.evCity)}">${fmtEur(g.evCity)}</td>` : ""}
+      ${impactCells(g)}</tr>`).join("") || `<tr><td colspan="${nCols}">No candidates match the filters.</td></tr>`}</tbody>`;
 }
 
 /* --------------------------------------------------------------- segments -- */
 function renderSegments() {
   const s = D.segments;
-  $("#seg-badge").innerHTML = placeholderBadge("segments");
+  $("#seg-badge").innerHTML = placeholderBadge("segments") ||
+    (s && s.chosen_k ? `<span class="chip">chosen k = ${s.chosen_k} · ${fmtInt(s.n_destinations)} destinations</span>` : "");
   if (!s) return;
-  const line = (id, label, values, color) => makeChart(id, {
+  const line = (id, label, values, color, ytitle) => makeChart(id, {
     type: "line",
-    data: { labels: s.k_range, datasets: [{ label, data: values, borderColor: color, backgroundColor: color, tension: .25, pointRadius: 4 }] },
-    options: baseOptions({ plugins: { legend: { display: false } } }),
+    data: { labels: s.k_range, datasets: [{ label, data: values, borderColor: color, backgroundColor: color, tension: .25,
+      pointRadius: s.k_range.map((k) => (k === s.chosen_k ? 7 : 3)),
+      pointBackgroundColor: s.k_range.map((k) => (k === s.chosen_k ? C.aurora : color)) }] },
+    options: baseOptions({ plugins: { legend: { display: false } },
+      scales: { x: { title: { display: true, text: "number of segments k" }, grid: { color: "#E6F0F7" } },
+        y: { title: { display: true, text: ytitle }, grid: { color: "#E6F0F7" } } } }),
   });
-  line("chart-elbow", "Inertia", s.inertia, PALETTE[0]);
-  line("chart-silhouette", "Silhouette", s.silhouette, PALETTE[1]);
+  line("chart-elbow", "Inertia", s.inertia, PALETTE[0], "inertia (lower = tighter)");
+  line("chart-silhouette", "Silhouette", s.silhouette, PALETTE[1], "silhouette (higher = better separated)");
 
-  $("#seg-cards").innerHTML = (s.segments || []).map((g) => `
+  const nCand = new Map();
+  bySeason(candRows(), "").forEach((r) => nCand.set(r.segment, (nCand.get(r.segment) || 0) + 1));
+  $("#seg-cards").innerHTML = (s.segments || []).map((g) => {
+    const m = g.means || {};
+    const means = g.means ? `<div class="means">Average: ${fmtInt(Math.pow(10, m.log_pax))} passengers (geometric) ·
+      growth since 2019 ${m.growth_5y >= 0 ? "+" : ""}${m.growth_5y.toFixed(2)} · summer share ${fmtPct(m.summer_share)} ·
+      ${m.n_scandi_origins.toFixed(1)} Scandinavian origins · ${fmtInt(m.avg_distance_km)} km</div>` : "";
+    return `
     <div class="card seg-card">
       <h3>${esc(g.name)}</h3>
       <div class="seg-size">${fmtInt(g.size)} <span class="kpi-sub">destinations</span></div>
+      <div class="kpi-sub">${fmtInt(nCand.get(g.name) || 0)} candidate new routes to this segment</div>
       <dl><dt>Value</dt><dd>${esc(g.value)}</dd><dt>Action</dt><dd>${esc(g.action)}</dd></dl>
+      ${means}
       <ul>${(g.top_destinations || []).map((d) => `<li>${withFlag(d.country, d.name)}</li>`).join("")}</ul>
-    </div>`).join("");
+    </div>`;
+  }).join("");
 }
 
 /* ---------------------------------------------------- model in the browser -- */
@@ -283,6 +362,28 @@ const FEATURE_INPUTS = {
   previously_served: { label: "Previously served (1/0)", type: "number", min: 0, max: 1 },
   dest_country: { label: "Destination country (ISO-2)", type: "text" },   // becomes dest_is_<CC> flags
 };
+const featureLabel = (f) => (f.startsWith("dest_is_") ? `Destination in ${f.slice(8)}` : (FEATURE_INPUTS[f] || {}).label || f);
+
+// Money assumptions (site/data/assumptions.json) by key
+const A = (key) => {
+  const it = ((D.assumptions && D.assumptions.items) || []).find((a) => a.key === key);
+  return it ? Number(it.value) : NaN;
+};
+
+/* Same formulas as expected_values() in pipeline/07_model.py */
+function expectedValues(p, domestic) {
+  const exp = (D.candidates && D.candidates.expected_pax) || (D.metrics && D.metrics.main.expected_value.expected_pax);
+  const share = domestic ? A("inbound_share_domestic") : A("inbound_share");
+  const ev = {
+    airline: p * A("G_air") - (1 - p) * A("L_air"),
+    airport: p * A("airport_charge_per_pax") * exp,
+    city: p * share * (exp / 2) * A("visitor_spend_per_trip"),
+  };
+  ev.minIncentive = Math.max(0, -ev.airline);
+  const commercial = ev.airline + ev.airport;
+  ev.flag = commercial > 0 ? "commercial" : commercial + ev.city > 0 ? "public-support" : "skip";
+  return ev;
+}
 
 function initPredict() {
   const rows = candRows();
@@ -297,9 +398,8 @@ function initPredict() {
   };
   fillDest();
 
-  const order = Object.keys(FEATURE_INPUTS);   // dest_is_<CC> flags come from dest_country
-  $("#p-features").innerHTML = order.map((f) => {
-    const s = FEATURE_INPUTS[f] || { label: f, type: "number" };
+  $("#p-features").innerHTML = Object.keys(FEATURE_INPUTS).map((f) => {
+    const s = FEATURE_INPUTS[f];
     const attrs = ["min", "max", "step"].filter((a) => s[a] !== undefined).map((a) => `${a}="${s[a]}"`).join(" ");
     return `<label>${s.label}<input type="${s.type}" id="feat-${f}" data-feature="${f}" ${attrs}></label>`;
   }).join("");
@@ -307,147 +407,271 @@ function initPredict() {
   const loadRoute = () => { setFeaturesFromRoute(); renderPredict(); };
   $("#p-origin").addEventListener("change", () => { fillDest(); loadRoute(); });
   $("#p-dest").addEventListener("change", loadRoute);
+  $("#p-season").addEventListener("change", loadRoute);
+  $("#p-reset").addEventListener("click", loadRoute);
   $("#p-features").addEventListener("input", renderPredict);
   $("#p-incentive").addEventListener("input", renderPredict);
+  $("#p-set-min").addEventListener("click", () => {
+    const el = $("#p-incentive"), step = Number(el.step);
+    el.value = Math.min(Number(el.max), Math.ceil((window.__minIncentive || 0) / step) * step);
+    renderPredict();
+  });
   loadRoute();
 }
 
+// Open a route in the Predict tab (used by the action list)
+function openInPredict(o, d, season) {
+  $("#p-origin").value = o;
+  $("#p-origin").dispatchEvent(new Event("change"));
+  $("#p-dest").value = d;
+  $("#p-season").value = season;
+  setFeaturesFromRoute(); renderPredict();
+  showTab("predict"); history.replaceState(null, "", "#predict"); window.scrollTo(0, 0);
+}
+
 function currentRoute() {
-  return candRows().find((r) => r.origin_icao === $("#p-origin").value && r.dest_icao === $("#p-dest").value);
+  const o = $("#p-origin").value, d = $("#p-dest").value, s = $("#p-season").value;
+  return candRows().find((r) => r.origin_icao === o && r.dest_icao === d && r.season === s);
 }
 
 function setFeaturesFromRoute() {
   const r = currentRoute() || {};
   document.querySelectorAll("#p-features input").forEach((el) => {
     const f = el.dataset.feature;
-    const v = (r.features && r.features[f]) ?? r[f];
-    el.value = v ?? "";
+    el.value = ((r.features && r.features[f]) ?? r[f]) ?? "";
   });
+  $("#p-incentive").value = 0;
 }
 
 function renderPredict() {
   const r = currentRoute();
-  $("#p-route").innerHTML = r ? `${withFlag(r.origin_country, r.origin_name)} &nbsp;→&nbsp; ${withFlag(r.dest_country, r.dest_name)}` : "No route selected";
+  $("#p-route").innerHTML = r
+    ? `${withFlag(r.origin_country, r.origin_name)} &nbsp;→&nbsp; ${withFlag(r.dest_country, r.dest_name)}
+       <span class="kpi-sub">· ${fmtInt(r.distance_km)} km · ${esc(r.segment)}${r.low_confidence
+         ? ' · <span class="pill lowconf">low confidence</span>' : ""}</span>` : "No route selected";
   const feats = {};
   document.querySelectorAll("#p-features input").forEach((el) => {
     feats[el.dataset.feature] = el.type === "text" ? el.value.trim() : el.value === "" ? NaN : Number(el.value);
   });
 
-  // Probability: browser model if exported; otherwise the candidate's stored score
+  // Probability from the browser model (same trees as Python)
   const pModel = predictProba(feats);
   const p = pModel ?? (r ? r.p_survive : null);
   $("#p-prob").textContent = fmtPct(p);
+  if (p == null) { $("#p-flag").textContent = "—"; $("#p-ev").innerHTML = ""; return; }
 
-  // Incentive is a transfer: it raises airline EV and lowers airport EV by the same amount
+  // EV per party from p; the incentive is a transfer from the airport to the airline
+  const ev = expectedValues(p, feats.domestic === 1);
+  window.__minIncentive = ev.minIncentive;
   const inc = Number($("#p-incentive").value);
   $("#p-incentive-val").textContent = inc.toLocaleString("en-GB");
-  const air = (r ? r.ev_airline || 0 : 0) + inc;
-  const apt = (r ? r.ev_airport || 0 : 0) - inc;
-  const cityV = r ? r.ev_city || 0 : 0;
-  const flagName = air + apt > 0 ? "commercial" : air + apt + cityV > 0 ? "public-support" : "skip";
-  $("#p-flag").innerHTML = r ? `<span class="pill ${flagName}">${flagName.replace("-", " ")}</span>` : "—";
+  const air = ev.airline + inc, apt = ev.airport - inc;
+  $("#p-flag").innerHTML = `<span class="pill ${ev.flag}">${ev.flag.replace("-", " ")}</span>`;
+  $("#p-incentive-note").innerHTML = ev.minIncentive === 0
+    ? "The airline expects a profit without an incentive."
+    : air >= 0 ? `With this incentive the airline expects at least to break even (minimum needed: ${fmtEur(ev.minIncentive)}).`
+      : `<span class="neg">The airline still expects a loss: it needs ${fmtEur(ev.minIncentive - inc)} more.</span>`;
 
   $("#p-ev").innerHTML = `<thead><tr><th>Party</th><th class="num">Expected value</th></tr></thead><tbody>
     <tr><td>Airline (incl. incentive)</td><td class="num ${signCls(air)}">${fmtEur(air)}</td></tr>
     <tr><td>Airport (after incentive)</td><td class="num ${signCls(apt)}">${fmtEur(apt)}</td></tr>
-    <tr><td>City / region</td><td class="num ${signCls(cityV)}">${fmtEur(cityV)}</td></tr>
-    <tr><td>Minimum incentive (EV airline = 0)</td><td class="num">${fmtEur(r ? r.min_incentive : null)}</td></tr></tbody>`;
+    <tr><td>City / region (visitor spending)</td><td class="num ${signCls(ev.city)}">${fmtEur(ev.city)}</td></tr>
+    <tr><td>Airline + airport (decides "commercial")</td><td class="num ${signCls(air + apt)}">${fmtEur(air + apt)}</td></tr>
+    <tr><td>Minimum incentive (EV airline = 0)</td><td class="num">${fmtEur(ev.minIncentive)}</td></tr></tbody>`;
 
   const dr = drivers(feats);
   makeChart("chart-drivers", {
     type: "bar",
     data: {
-      labels: dr.length ? dr.map((d) => d.feature) : ["Model not exported yet (step F1)"],
+      labels: dr.length ? dr.map((d) => featureLabel(d.feature)) : ["Model not available"],
       datasets: [{ data: dr.length ? dr.map((d) => d.delta * 100) : [0], backgroundColor: dr.map((d) => (d.delta >= 0 ? C.glacier : C.ember)) }],
     },
     options: baseOptions({ indexAxis: "y", plugins: { legend: { display: false } },
       scales: { x: { title: { display: true, text: "percentage points vs median" }, grid: { color: "#E6F0F7" } }, y: { grid: { display: false } } } }),
   });
 
-  // Stacked bar of economic effects (costs shown as negative)
+  // Stacked bar of economic effects (costs negative). Tourism / CO2 from step F3 when available.
+  const hasF3 = r && r.tourism != null;
   const parts = [
-    ["Airline", r ? r.ev_airline : 0, PALETTE[0]],
-    ["Airport", r ? r.ev_airport : 0, PALETTE[1]],
-    ["Tourism", r ? r.tourism : 0, PALETTE[3]],
-    ["Money leaving", r ? -(r.money_leaving || 0) : 0, PALETTE[2]],
-    ["CO2 cost", r ? -(r.co2_cost || 0) : 0, PALETTE[4]],
+    ["Airline", air, PALETTE[0]],
+    ["Airport", apt, PALETTE[1]],
+    hasF3 ? ["Tourism", r.tourism, PALETTE[3]] : ["City value (visitor spending)", ev.city, PALETTE[3]],
   ];
+  if (hasF3) parts.push(["Money leaving", -(r.money_leaving || 0), PALETTE[2]], ["CO2 cost", -(r.co2_cost || 0), PALETTE[4]]);
+  $("#p-econ-note").textContent = hasF3 ? "" : "Tourism spending, money leaving and CO2 cost are added in step F3; until then the city part is the visitor spending in EV_city.";
   makeChart("chart-econ", {
     type: "bar",
-    data: { labels: ["Economic effects (EUR)"], datasets: parts.map(([label, v, color]) => ({ label, data: [v || 0], backgroundColor: color })) },
+    data: { labels: ["EUR"], datasets: parts.map(([label, v, color]) => ({ label, data: [v || 0], backgroundColor: color })) },
     options: baseOptions({ indexAxis: "y", scales: { x: { stacked: true, grid: { color: "#E6F0F7" } }, y: { stacked: true, grid: { display: false } } } }),
   });
 }
 
 /* ----------------------------------------------------------- action list -- */
-const CAND_COLS = ["rank", "season", "low_confidence", "origin_icao", "origin_name", "origin_country", "dest_icao", "dest_name", "dest_country", "season", "segment",
-  "p_survive", "ev_airline", "ev_airport", "ev_city", "flag", "min_incentive", "net_economic_value"];
+const CAND_COLS = ["rank", "season", "origin_icao", "origin_name", "origin_country", "dest_icao", "dest_name", "dest_country",
+  "distance_km", "segment", "p_survive", "ev_airline", "ev_airport", "ev_city", "ev_commercial", "flag", "min_incentive",
+  "low_confidence", "net_economic_value"];
 const REVIEW_COLS = ["origin_icao", "origin_name", "origin_country", "dest_icao", "dest_name", "dest_country",
   "load_factor", "flights_per_month", "pax_trend", "action", "segment"];
+const PAGE = 100;
+let actionLimit = PAGE;
+
+function initActions() {
+  countryOptions("#a-country");
+  const segs = [...new Set(candRows().map((r) => r.segment))].sort();
+  $("#a-segment").innerHTML = `<option value="">All</option>` + segs.map((s) => `<option>${esc(s)}</option>`).join("");
+  ["#a-season", "#a-country", "#a-flag", "#a-segment", "#a-lowconf"].forEach((s) =>
+    $(s).addEventListener("change", () => { actionLimit = PAGE; renderActions(); }));
+  $("#a-search").addEventListener("input", () => { actionLimit = PAGE; renderActions(); });
+  $("#a-more").addEventListener("click", () => { actionLimit += PAGE; renderActions(); });
+  $("#dl-cand").addEventListener("click", () => {
+    const s = $("#a-season").value || "best-season";
+    downloadCsv(`candidates_${s}.csv`, actionRows().map((r) => ({ ...r, ev_commercial: evCommercial(r) })), CAND_COLS);
+  });
+  // Click a route to open it in Predict & what-if
+  $("#cand-table").addEventListener("click", (e) => {
+    const tr = e.target.closest("tr[data-o]");
+    if (tr) openInPredict(tr.dataset.o, tr.dataset.d, tr.dataset.s);
+  });
+  renderActions();
+  renderReview();
+}
+
+function actionRows() {
+  const cc = $("#a-country").value, fl = $("#a-flag").value, sg = $("#a-segment").value;
+  const lc = $("#a-lowconf").checked, q = $("#a-search").value.trim().toLowerCase();
+  const match = (r) => !q || [r.origin_icao, r.origin_name, r.origin_city, r.dest_icao, r.dest_name, r.dest_city]
+    .some((v) => String(v || "").toLowerCase().includes(q));
+  return bySeason(candRows(), $("#a-season").value)
+    .filter((r) => (!cc || r.origin_country === cc) && (!fl || r.flag === fl) && (!sg || r.segment === sg)
+      && (lc || !r.low_confidence) && match(r))
+    .sort((a, b) => a.rank - b.rank);
+}
 
 function renderActions() {
-  const rows = [...candRows()].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));   // pipeline ranking
+  const rows = actionRows();
+  const cc = $("#a-country").value;
+  $("#a-flags").innerHTML = cc ? chip(cc, COUNTRY_NAMES[cc]) : "";
   $("#cand-badge").innerHTML = placeholderBadge("candidates");
-  $("#cand-table").innerHTML = `<thead><tr><th>#</th><th>Origin</th><th>Destination</th><th>Segment</th><th class="num">P(survive)</th>
-      <th class="num">EV airline + airport</th><th>Flag</th><th class="num">Minimum incentive</th><th class="num">Net economic value</th></tr></thead>
-    <tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${withFlag(r.origin_country, r.origin_name)}</td>
-      <td>${withFlag(r.dest_country, r.dest_name)}</td><td>${esc(r.segment)}</td><td class="num">${fmtPct(r.p_survive)}</td>
-      <td class="num ${signCls(evCommercial(r))}">${fmtEur(evCommercial(r))}</td>
+  const showNet = hasAny(rows, "net_economic_value");
+  const shown = rows.slice(0, actionLimit);
+  $("#a-count").innerHTML = `${fmtInt(rows.length)} routes match; showing ${fmtInt(shown.length)}. Ranked by EV airline + airport;
+    low-confidence routes (regional long-haul) last. Click a route to open it in Predict &amp; what-if.
+    ${showNet ? "" : `<span class="pending">Net economic value is added in step F3.</span>`}`;
+  $("#cand-table").innerHTML = `<thead><tr><th>#</th><th>Season</th><th>Origin</th><th>Destination</th><th>Segment</th>
+      <th class="num">Distance</th><th class="num">P(survive)</th><th class="num">EV airline + airport</th><th>Flag</th>
+      <th class="num">Minimum incentive</th>${showNet ? `<th class="num">Net economic value</th>` : ""}</tr></thead>
+    <tbody>${shown.map((r, i) => `<tr class="clickable" data-o="${r.origin_icao}" data-d="${r.dest_icao}" data-s="${r.season}">
+      <td>${i + 1}</td><td>${r.season}</td><td>${withFlag(r.origin_country, r.origin_name)}</td>
+      <td>${withFlag(r.dest_country, r.dest_name)}</td><td>${esc(r.segment)}</td><td class="num">${fmtInt(r.distance_km)} km</td>
+      <td class="num">${fmtPct(r.p_survive)}</td><td class="num ${signCls(evCommercial(r))}">${fmtEur(evCommercial(r))}</td>
       <td><span class="pill ${esc(r.flag)}">${esc(String(r.flag).replace("-", " "))}</span>${r.low_confidence
         ? ' <span class="pill lowconf" title="Long-haul from a regional airport: outside the model\'s experience">low confidence</span>' : ""}</td>
-      <td class="num">${fmtEur(r.min_incentive)}</td><td class="num ${signCls(r.net_economic_value)}">${fmtEur(r.net_economic_value)}</td></tr>`).join("")}</tbody>`;
+      <td class="num">${fmtEur(r.min_incentive)}</td>${showNet ? `<td class="num ${signCls(r.net_economic_value)}">${fmtEur(r.net_economic_value)}</td>` : ""}</tr>`).join("")
+      || `<tr><td colspan="11">No routes match the filters.</td></tr>`}</tbody>`;
+  $("#a-more").style.display = rows.length > shown.length ? "" : "none";
+}
 
-  const rev = (D.route_review && D.route_review.rows) || [];
-  $("#review-badge").innerHTML = placeholderBadge("route_review");
+function renderReview() {
+  const rr = D.route_review;
+  const real = rr && !rr._placeholder;
+  const rev = real ? rr.rows || [] : [];
+  $("#review-badge").innerHTML = real ? "" : `<span class="pending">Filled in step F4 (existing route review).</span>`;
+  $("#dl-review").disabled = !real;
   $("#review-table").innerHTML = `<thead><tr><th>Origin</th><th>Destination</th><th class="num">Load factor</th>
       <th class="num">Flights / month</th><th class="num">Pax trend vs 2023</th><th>Action</th><th>Segment</th></tr></thead>
     <tbody>${rev.map((r) => `<tr><td>${withFlag(r.origin_country, r.origin_name)}</td><td>${withFlag(r.dest_country, r.dest_name)}</td>
       <td class="num">${fmtPct(r.load_factor)}</td><td class="num">${fmtInt(r.flights_per_month)}</td>
       <td class="num ${signCls(r.pax_trend)}">${fmtPct(r.pax_trend, 1)}</td>
-      <td><span class="pill ${esc(r.action)}">${esc(r.action)}</span></td><td>${esc(r.segment)}</td></tr>`).join("")}</tbody>`;
-
-  $("#dl-cand").onclick = () => downloadCsv("candidates.csv", rows, CAND_COLS);
-  $("#dl-review").onclick = () => downloadCsv("route_review.csv", rev, REVIEW_COLS);
+      <td><span class="pill ${esc(r.action)}">${esc(r.action)}</span></td><td>${esc(r.segment)}</td></tr>`).join("")
+      || `<tr><td colspan="7">No rows yet: the existing route review is built in step F4.</td></tr>`}</tbody>`;
+  $("#dl-review").onclick = () => real && downloadCsv("route_review.csv", rev, REVIEW_COLS);
 }
 
 /* ------------------------------------------------------------ model card -- */
 function renderModelCard() {
   const m = D.metrics || {};
-  const b = m.baseline || {}, g = m.main || {};
+  const b = m.baseline || {}, g = m.main || {}, ev = g.expected_value || {};
+  const vm = ev.validation_main || {}, vb = ev.validation_baseline || b.validation_at_threshold || {};
+  const pend = `<span class="pending">after final test evaluation</span>`;
   const row = (label, base, main) => `<tr><td>${label}</td><td class="num">${base}</td><td class="num">${main}</td></tr>`;
+  const pr = (x) => (x && x.precision != null ? `${fmt3(x.precision)} / ${fmt3(x.recall)}` : "—");
+  const ci = g.auc_diff_vs_baseline_ci95;
   $("#mc-metrics").innerHTML = `<thead><tr><th>Metric</th><th class="num">Baseline (logistic)</th><th class="num">Main model (GB)</th></tr></thead><tbody>
-    ${row("Validation AUC", fmt3(b.auc_validation), fmt3(g.auc_validation))}
-    ${row("Rolling AUC (mean)", fmt3(b.rolling_auc_mean), fmt3(g.rolling_auc_mean))}
-    ${row("Test AUC", fmt3(b.auc_test), fmt3(g.auc_test))}
-    ${row("Test precision / recall", b.precision_test != null ? `${fmt3(b.precision_test)} / ${fmt3(b.recall_test)}` : "—",
-      g.precision_test != null ? `${fmt3(g.precision_test)} / ${fmt3(g.recall_test)}` : "—")}
-    ${row("Total EV at threshold (test)", fmtEur(b.ev_test), fmtEur(g.ev_test))}</tbody>`;
+    ${row("AUC on fit data (2006–2014)", fmt3(b.auc_fit), fmt3(g.auc_fit))}
+    ${row("Validation AUC (2015–2018)", fmt3(b.auc_validation), fmt3(g.auc_validation))}
+    ${row("Main − baseline, 95% bootstrap interval", "", ci ? `${ci[0] >= 0 ? "+" : ""}${fmt3(ci[0])} to +${fmt3(ci[1])}` : "—")}
+    ${row("Rolling AUC, mean 2011–2018", fmt3(b.rolling_auc_mean), fmt3(g.rolling_auc_mean))}
+    ${row("Threshold (from expected value)", b.threshold ?? "—", ev.threshold ?? "—")}
+    ${row("Validation precision / recall at threshold", pr(vb), pr(vm))}
+    ${row("Validation realised value at threshold", fmtEur(vb.realised_value_eur), fmtEur(vm.realised_value_eur))}
+    ${row("Test AUC (2022–2023 launches)", g.auc_test != null ? fmt3(b.auc_test) : pend, g.auc_test != null ? fmt3(g.auc_test) : pend)}
+    ${row("Test precision / recall", g.precision_test != null ? `${fmt3(b.precision_test)} / ${fmt3(b.recall_test)}` : pend,
+      g.precision_test != null ? `${fmt3(g.precision_test)} / ${fmt3(g.recall_test)}` : pend)}
+    ${row("Total EV at threshold (test)", g.ev_test != null ? fmtEur(b.ev_test) : pend, g.ev_test != null ? fmtEur(g.ev_test) : pend)}</tbody>`;
   $("#mc-split").textContent = b.split
-    ? `Fit ${b.split.fit} (${b.n_fit} launches) · validation ${b.split.validation} (${b.n_validation} launches). Test results appear after the final test evaluation.`
+    ? `Fit ${b.split.fit} (${b.n_fit} launches) · validation ${b.split.validation} (${b.n_validation} launches). ` +
+      `Test launches (Jan 2022 – Sep 2023) are only scored in the final test evaluation.`
     : "";
 
-  const roll = b.rolling_auc || [];
+  const years = (g.rolling_auc || b.rolling_auc || []).map((r) => r.year);
+  const byYear = (arr) => years.map((y) => ((arr || []).find((r) => r.year === y) || {}).auc ?? null);
   makeChart("chart-rolling", {
     type: "line",
-    data: { labels: roll.map((r) => r.year), datasets: [
-      { label: "Baseline AUC", data: roll.map((r) => r.auc), borderColor: PALETTE[0], backgroundColor: PALETTE[0], tension: .2 },
-      { label: "Chance (0.5)", data: roll.map(() => 0.5), borderColor: PALETTE[2], borderDash: [5, 5], pointRadius: 0 },
+    data: { labels: years, datasets: [
+      { label: "Main model (GB)", data: byYear(g.rolling_auc), borderColor: PALETTE[0], backgroundColor: PALETTE[0], tension: .2 },
+      { label: "Baseline (logistic)", data: byYear(b.rolling_auc), borderColor: PALETTE[1], backgroundColor: PALETTE[1], tension: .2 },
+      { label: "Chance (0.5)", data: years.map(() => 0.5), borderColor: PALETTE[2], borderDash: [5, 5], pointRadius: 0 },
     ] },
-    options: baseOptions({ scales: { y: { min: 0, max: 1, grid: { color: "#E6F0F7" } }, x: { grid: { display: false } } } }),
+    options: baseOptions({ scales: { y: { min: 0, max: 1, title: { display: true, text: "AUC" }, grid: { color: "#E6F0F7" } }, x: { grid: { display: false } } } }),
   });
 
-  const cm = g.confusion_test;   // {tp, fp, fn, tn} after final test evaluation
+  // Confusion matrix: test after G1, validation until then
+  const test = g.confusion_test;
+  const cm = test || (vm.confusion || null);
+  $("#mc-confusion-note").textContent = test ? `Test launches, threshold ${ev.threshold}.`
+    : `Validation launches 2015–2018 at threshold ${ev.threshold ?? "—"} (the test matrix replaces this after the final test evaluation). ` +
+      `Every validation route scores above the threshold, so none is predicted to fail.`;
   const cell = (v) => `<div class="cell">${cm ? fmtInt(v) : "—"}</div>`;
   $("#mc-confusion").innerHTML = `<div></div><div class="head">Predicted survive</div><div class="head">Predicted fail</div>
     <div class="head">Actual survive</div>${cell(cm && cm.tp)}${cell(cm && cm.fn)}
     <div class="head">Actual fail</div>${cell(cm && cm.fp)}${cell(cm && cm.tn)}`;
   if (m.where_it_fails) $("#mc-fails").textContent = m.where_it_fails;
 
+  // Threshold curve: realised value on validation by cut-off
+  const curve = ev.threshold_curve || [];
+  const be = ev.break_even_p ? ev.break_even_p.commercial : null;
+  $("#mc-threshold-note").innerHTML = curve.length
+    ? `Value actually realised on the validation launches if every route with p above the cut-off is launched
+       (gain EUR ${fmtInt(A("G_air") + A("airport_charge_per_pax") * ev.expected_pax)} per surviving route, loss ${fmtEur(A("L_air"))} per failed route).
+       The best cut-off is <strong>${ev.threshold}</strong>; the break-even probability is ${be != null ? be.toFixed(3) : "—"}.
+       The model gives every validation route p above ${ev.threshold}, so the chosen cut-off launches all of them.`
+    : "";
+  makeChart("chart-threshold", {
+    type: "line",
+    data: { labels: curve.map((c) => c.t.toFixed(2)), datasets: [
+      { label: "Realised value (EUR million)", data: curve.map((c) => c.value / 1e6), borderColor: PALETTE[0], backgroundColor: PALETTE[0],
+        pointRadius: curve.map((c) => (Math.abs(c.t - ev.threshold) < 1e-9 ? 6 : 0)),
+        pointBackgroundColor: curve.map((c) => (Math.abs(c.t - ev.threshold) < 1e-9 ? C.aurora : PALETTE[0])), tension: .1 },
+    ] },
+    options: baseOptions({ plugins: { legend: { display: false } },
+      scales: { x: { title: { display: true, text: "cut-off on survival probability" }, ticks: { maxTicksLimit: 11 }, grid: { display: false } },
+        y: { title: { display: true, text: "EUR million" }, grid: { color: "#E6F0F7" } } } }),
+  });
+
+  const imp = Object.entries(g.feature_importance || {}).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  makeChart("chart-importance", {
+    type: "bar",
+    data: { labels: imp.map(([f]) => featureLabel(f)), datasets: [{ data: imp.map(([, v]) => v * 100), backgroundColor: PALETTE[0] }] },
+    options: baseOptions({ indexAxis: "y", plugins: { legend: { display: false } },
+      scales: { x: { title: { display: true, text: "% of total importance" }, grid: { color: "#E6F0F7" } }, y: { grid: { display: false } } } }),
+  });
+
   const items = (D.assumptions && D.assumptions.items) || [];
   $("#assump-badge").innerHTML = placeholderBadge("assumptions");
-  $("#mc-assumptions").innerHTML = `<thead><tr><th>Assumption</th><th>Party</th><th class="num">Value</th><th>Unit</th><th>Source</th></tr></thead>
-    <tbody>${items.map((a) => `<tr><td>${esc(a.label)}</td><td>${esc(a.party)}</td><td class="num">${a.value ?? "—"}</td>
-      <td>${esc(a.unit)}</td><td>${esc(a.source)}</td></tr>`).join("")}</tbody>`;
+  const val = (v) => (v == null ? "—" : Number(v) >= 1000 ? fmtInt(v) : String(v));
+  $("#mc-assumptions").innerHTML = `<thead><tr><th>Assumption</th><th>Party</th><th class="num">Value</th><th>Unit</th><th>Range</th><th>Source</th></tr></thead>
+    <tbody>${items.map((a) => `<tr><td>${esc(a.label)}</td><td>${esc(a.party)}</td><td class="num">${val(a.value)}</td>
+      <td>${esc(a.unit)}</td><td>${esc(a.range || "")}</td><td>${esc(a.source)}</td></tr>`).join("")}</tbody>`;
 }
 
 /* ------------------------------------------------------------------ start -- */
@@ -461,6 +685,6 @@ function renderModelCard() {
   initOverview();
   renderSegments();
   initPredict();
-  renderActions();
+  initActions();
   renderModelCard();
 })();
