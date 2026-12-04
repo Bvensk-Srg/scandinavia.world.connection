@@ -1,14 +1,52 @@
 {
-  "_placeholder": true,
-  "_note": "Structure only. Values and sources are filled in step D2 / F3 by the author; sources are never invented.",
+  "_note": "Money assumptions for SPEC section 7. Values and sources are filled in by the author; sources are never invented. The wider economic impact figures (SPEC 7b) are added in step F3.",
+  "currency": "EUR",
+  "price_year": null,
   "items": [
-    {"key": "G_air", "label": "Airline gain if the route survives", "party": "airline", "value": null, "unit": "EUR per route-year", "source": "TODO"},
-    {"key": "L_air", "label": "Airline loss if the route fails", "party": "airline", "value": null, "unit": "EUR per route", "source": "TODO"},
-    {"key": "airport_charge_per_pax", "label": "Airport income per passenger", "party": "airport", "value": null, "unit": "EUR per pax", "source": "TODO"},
-    {"key": "inbound_share", "label": "Share of passengers who are visitors", "party": "city", "value": null, "unit": "share", "source": "TODO"},
-    {"key": "visitor_spend_per_trip", "label": "Visitor spending per trip", "party": "city", "value": null, "unit": "EUR per trip", "source": "TODO"},
-    {"key": "co2_per_flight", "label": "CO2 per flight", "party": "society", "value": null, "unit": "tonnes", "source": "TODO"},
-    {"key": "carbon_price", "label": "Carbon price", "party": "society", "value": null, "unit": "EUR per tonne", "source": "TODO"},
-    {"key": "jobs_per_million_pax", "label": "Jobs per million passengers", "party": "city", "value": null, "unit": "jobs", "source": "TODO"}
+    {
+      "key": "G_air",
+      "label": "Airline gain if the route survives",
+      "party": "airline",
+      "value": null,
+      "unit": "EUR per route (first 12 months)",
+      "source": "TODO",
+      "used_in": "EV_airline = p * G_air - (1 - p) * L_air"
+    },
+    {
+      "key": "L_air",
+      "label": "Airline loss if the route fails",
+      "party": "airline",
+      "value": null,
+      "unit": "EUR per failed route",
+      "source": "TODO",
+      "used_in": "EV_airline = p * G_air - (1 - p) * L_air; minimum incentive brings EV_airline to 0"
+    },
+    {
+      "key": "airport_charge_per_pax",
+      "label": "Airport charge (income) per passenger",
+      "party": "airport",
+      "value": null,
+      "unit": "EUR per passenger",
+      "source": "TODO",
+      "used_in": "EV_airport = p * airport_charge_per_pax * expected_pax"
+    },
+    {
+      "key": "inbound_share",
+      "label": "Share of passengers who are visitors (inbound)",
+      "party": "city",
+      "value": null,
+      "unit": "share of passengers (0-1)",
+      "source": "TODO",
+      "used_in": "EV_city = p * inbound_share * visitor_spend_per_trip * expected_pax"
+    },
+    {
+      "key": "visitor_spend_per_trip",
+      "label": "Visitor spending per trip",
+      "party": "city",
+      "value": null,
+      "unit": "EUR per trip",
+      "source": "TODO",
+      "used_in": "EV_city = p * inbound_share * visitor_spend_per_trip * expected_pax"
+    }
   ]
 }
