@@ -1,17 +1,356 @@
 {
-  "_placeholder": true,
-  "_note": "Placeholder structure only. Real values come from pipeline/08_segments.py (step E1/E2).",
-  "k_range": [2, 3, 4, 5, 6, 7, 8, 9, 10],
-  "inertia": [900, 700, 560, 470, 420, 385, 360, 340, 325],
-  "silhouette": [0.30, 0.32, 0.34, 0.33, 0.29, 0.27, 0.26, 0.25, 0.24],
-  "chosen_k": null,
-  "features": ["log_pax", "growth_5y", "summer_share", "n_scandi_origins", "avg_distance_km"],
+  "_note": "Elbow and silhouette for k = 2..10 and final segments (k chosen by the author) from pipeline/08_segments.py. Names and actions are suggestions to review.",
+  "unit": "destination airport outside Scandinavia served from Scandinavia in 2024",
+  "n_destinations": 103,
+  "features": [
+    "log_pax",
+    "growth_5y",
+    "summer_share",
+    "n_scandi_origins",
+    "avg_distance_km"
+  ],
+  "k_range": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "inertia": [
+    369.88,
+    285.05,
+    229.99,
+    195.98,
+    169.05,
+    146.76,
+    126.64,
+    115.15,
+    102.31
+  ],
+  "silhouette": [
+    0.273,
+    0.324,
+    0.292,
+    0.293,
+    0.305,
+    0.355,
+    0.337,
+    0.341,
+    0.327
+  ],
+  "chosen_k": 4,
   "segments": [
-    {"id": 0, "name": "Segment A (placeholder)", "size": 0, "value": "—", "action": "Defined in step E2",
-     "top_destinations": [{"icao": "LEMG", "name": "Málaga-Costa del Sol Airport", "country": "ES"}]},
-    {"id": 1, "name": "Segment B (placeholder)", "size": 0, "value": "—", "action": "Defined in step E2",
-     "top_destinations": [{"icao": "EGLL", "name": "London Heathrow Airport", "country": "GB"}]},
-    {"id": 2, "name": "Segment C (placeholder)", "size": 0, "value": "—", "action": "Defined in step E2",
-     "top_destinations": [{"icao": "KJFK", "name": "John F. Kennedy International Airport", "country": "US"}]}
+    {
+      "id": 0,
+      "name": "Core network & hubs",
+      "size": 32,
+      "value": "Biggest markets: about three quarters of all passengers, served from many Scandinavian airports (73% of 2024 passengers)",
+      "action": "Protect frequency and connections; new routes here mainly from regional airports to these hubs",
+      "pax_2024": 45488485,
+      "means": {
+        "log_pax": 6.09,
+        "growth_5y": 0.092,
+        "summer_share": 0.684,
+        "n_scandi_origins": 7.406,
+        "avg_distance_km": 1672.549
+      },
+      "top_destinations": [
+        {
+          "icao": "EHAM",
+          "name": "Amsterdam Airport Schiphol",
+          "city": "Amsterdam",
+          "country": "NL"
+        },
+        {
+          "icao": "EGLL",
+          "name": "London Heathrow Airport",
+          "city": "London",
+          "country": "GB"
+        },
+        {
+          "icao": "EDDF",
+          "name": "Frankfurt Main Airport",
+          "city": "Frankfurt am Main",
+          "country": "DE"
+        },
+        {
+          "icao": "EFHK",
+          "name": "Helsinki Vantaa Airport",
+          "city": "Helsinki (Vantaa)",
+          "country": "FI"
+        },
+        {
+          "icao": "LFPG",
+          "name": "Charles de Gaulle International Airport",
+          "city": "Paris (Roissy-en-France, Val-d'Oise)",
+          "country": "FR"
+        },
+        {
+          "icao": "EPGD",
+          "name": "Gda\u0144sk Lech Wa\u0142\u0119sa Airport",
+          "city": "Gda\u0144sk",
+          "country": "PL"
+        },
+        {
+          "icao": "LEMG",
+          "name": "M\u00e1laga-Costa del Sol Airport",
+          "city": "M\u00e1laga",
+          "country": "ES"
+        },
+        {
+          "icao": "EDDM",
+          "name": "Munich Airport",
+          "city": "Munich",
+          "country": "DE"
+        },
+        {
+          "icao": "LEAL",
+          "name": "Alicante-Elche Miguel Hern\u00e1ndez Airport",
+          "city": "Alicante",
+          "country": "ES"
+        },
+        {
+          "icao": "EGKK",
+          "name": "London Gatwick Airport",
+          "city": "London",
+          "country": "GB"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "name": "Secondary European cities",
+      "size": 36,
+      "value": "Mid-size European city and leisure markets, few origins, slightly below 2019 (17% of 2024 passengers)",
+      "action": "Selective expansion from a second Scandinavian airport where city value is high",
+      "pax_2024": 10628727,
+      "means": {
+        "log_pax": 5.289,
+        "growth_5y": -0.085,
+        "summer_share": 0.705,
+        "n_scandi_origins": 2.25,
+        "avg_distance_km": 1341.131
+      },
+      "top_destinations": [
+        {
+          "icao": "LHBP",
+          "name": "Budapest Liszt Ferenc International Airport",
+          "city": "Budapest",
+          "country": "HU"
+        },
+        {
+          "icao": "LFMN",
+          "name": "Nice-C\u00f4te d'Azur Airport",
+          "city": "Nice, Alpes-Maritimes",
+          "country": "FR"
+        },
+        {
+          "icao": "EDDL",
+          "name": "D\u00fcsseldorf Airport",
+          "city": "D\u00fcsseldorf",
+          "country": "DE"
+        },
+        {
+          "icao": "EIDW",
+          "name": "Dublin Airport",
+          "city": "Dublin",
+          "country": "IE"
+        },
+        {
+          "icao": "LEMD",
+          "name": "Adolfo Su\u00e1rez Madrid\u2013Barajas Airport",
+          "city": "Madrid",
+          "country": "ES"
+        },
+        {
+          "icao": "LIMC",
+          "name": "Milan Malpensa International Airport",
+          "city": "Ferno (VA)",
+          "country": "IT"
+        },
+        {
+          "icao": "LGAV",
+          "name": "Athens Eleftherios Venizelos International Airport",
+          "city": "Spata-Artemida",
+          "country": "GR"
+        },
+        {
+          "icao": "LKPR",
+          "name": "V\u00e1clav Havel Airport Prague",
+          "city": "Prague",
+          "country": "CZ"
+        },
+        {
+          "icao": "EGPH",
+          "name": "Edinburgh Airport",
+          "city": "Ingliston, Edinburgh",
+          "country": "GB"
+        },
+        {
+          "icao": "LPPT",
+          "name": "Lisbon Humberto Delgado Airport",
+          "city": "Lisbon",
+          "country": "PT"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Long-haul gateways",
+      "size": 18,
+      "value": "Intercontinental hubs and cities, few Scandinavian origins, slightly below 2019 (7% of 2024 passengers)",
+      "action": "Concentrate at CPH / OSL / ARN; do not offer regional incentives for long-haul",
+      "pax_2024": 4624748,
+      "means": {
+        "log_pax": 5.235,
+        "growth_5y": -0.145,
+        "summer_share": 0.574,
+        "n_scandi_origins": 1.722,
+        "avg_distance_km": 6366.781
+      },
+      "top_destinations": [
+        {
+          "icao": "OTHH",
+          "name": "Hamad International Airport",
+          "city": "Doha",
+          "country": "QA"
+        },
+        {
+          "icao": "OMDB",
+          "name": "Dubai International Airport",
+          "city": "Dubai",
+          "country": "AE"
+        },
+        {
+          "icao": "VTBS",
+          "name": "Suvarnabhumi Airport",
+          "city": "Bangkok",
+          "country": "TH"
+        },
+        {
+          "icao": "KEWR",
+          "name": "Newark Liberty International Airport",
+          "city": "Newark",
+          "country": "US"
+        },
+        {
+          "icao": "GCTS",
+          "name": "Tenerife Sur Airport",
+          "city": "Tenerife",
+          "country": "ES"
+        },
+        {
+          "icao": "ZBAA",
+          "name": "Beijing Capital International Airport",
+          "city": "Beijing",
+          "country": "CN"
+        },
+        {
+          "icao": "KJFK",
+          "name": "John F. Kennedy International Airport",
+          "city": "New York",
+          "country": "US"
+        },
+        {
+          "icao": "KLAX",
+          "name": "Los Angeles International Airport",
+          "city": "Los Angeles",
+          "country": "US"
+        },
+        {
+          "icao": "KSFO",
+          "name": "San Francisco International Airport",
+          "city": "San Francisco",
+          "country": "US"
+        },
+        {
+          "icao": "CYYZ",
+          "name": "Toronto Pearson International Airport",
+          "city": "Toronto",
+          "country": "CA"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Emerging new destinations",
+      "size": 17,
+      "value": "Small but new or fast-growing since 2019, mostly summer leisure (2% of 2024 passengers)",
+      "action": "Test with seasonal or time-limited incentives; review after one season",
+      "pax_2024": 1519703,
+      "means": {
+        "log_pax": 4.878,
+        "growth_5y": 0.928,
+        "summer_share": 0.756,
+        "n_scandi_origins": 1.471,
+        "avg_distance_km": 3044.709
+      },
+      "top_destinations": [
+        {
+          "icao": "LIRP",
+          "name": "Pisa International Airport",
+          "city": "Pisa (PI)",
+          "country": "IT"
+        },
+        {
+          "icao": "KBOS",
+          "name": "Boston Logan International Airport",
+          "city": "Boston",
+          "country": "US"
+        },
+        {
+          "icao": "LBSF",
+          "name": "Sofia Airport",
+          "city": "Sofia",
+          "country": "BG"
+        },
+        {
+          "icao": "LPFR",
+          "name": "Faro - Gago Coutinho International Airport",
+          "city": "Faro",
+          "country": "PT"
+        },
+        {
+          "icao": "LDZA",
+          "name": "Zagreb Franjo Tu\u0111man International Airport",
+          "city": "Velika Gorica",
+          "country": "HR"
+        },
+        {
+          "icao": "EGGD",
+          "name": "Bristol Airport",
+          "city": "Bristol",
+          "country": "GB"
+        },
+        {
+          "icao": "LPPR",
+          "name": "Francisco de S\u00e1 Carneiro Airport",
+          "city": "Porto",
+          "country": "PT"
+        },
+        {
+          "icao": "LIML",
+          "name": "Milano Linate Airport",
+          "city": "Segrate (MI)",
+          "country": "IT"
+        },
+        {
+          "icao": "OMAA",
+          "name": "Zayed International Airport",
+          "city": "Abu Dhabi",
+          "country": "AE"
+        },
+        {
+          "icao": "LATI",
+          "name": "Tirana International Airport Mother Teresa",
+          "city": "Rinas",
+          "country": "AL"
+        }
+      ]
+    }
   ]
 }
