@@ -90,6 +90,25 @@ async function loadData() {
       D[f] = r.ok ? await r.json() : null;
     } catch { D[f] = null; }
   }));
+  D.candidates = expandCandidates(D.candidates);
+}
+
+/* candidates.json is compact (pipeline/09_candidates.py): rows are lists in
+   "columns" order and airports are stored once. Expand to one object per row. */
+function expandCandidates(c) {
+  if (!c || !c.columns) return c;
+  const ap = c.airports || {};
+  const featCols = new Set(c.feature_columns || []);
+  const rows = c.data.map((arr) => {
+    const r = { features: {} };
+    c.columns.forEach((col, i) => { if (featCols.has(col)) r.features[col] = arr[i]; else r[col] = arr[i]; });
+    const [on, oc, occ] = ap[r.origin_icao] || [r.origin_icao, "", ""];
+    const [dn, dc, dcc] = ap[r.dest_icao] || [r.dest_icao, "", ""];
+    Object.assign(r, { origin_name: on, origin_city: oc, origin_country: occ, dest_name: dn, dest_city: dc, dest_country: dcc });
+    r.features.dest_country = dcc;
+    return r;
+  });
+  return { ...c, rows };
 }
 
 /* ------------------------------------------------------------------- tabs -- */
@@ -268,12 +287,13 @@ const FEATURE_INPUTS = {
 function initPredict() {
   const rows = candRows();
   $("#pred-badge").innerHTML = [placeholderBadge("model"), placeholderBadge("candidates")].join(" ");
-  const origins = [...new Map(rows.map((r) => [r.origin_icao, r])).values()];
+  const origins = [...new Map(rows.map((r) => [r.origin_icao, r])).values()].sort((a, b) => a.origin_name.localeCompare(b.origin_name));
   $("#p-origin").innerHTML = origins.map((r) => `<option value="${r.origin_icao}">${esc(r.origin_name)} (${r.origin_icao})</option>`).join("");
   const fillDest = () => {
     const o = $("#p-origin").value;
-    $("#p-dest").innerHTML = rows.filter((r) => r.origin_icao === o)
-      .map((r) => `<option value="${r.dest_icao}">${esc(r.dest_name)} (${r.dest_icao})</option>`).join("");
+    const dests = [...new Map(rows.filter((r) => r.origin_icao === o).map((r) => [r.dest_icao, r])).values()]
+      .sort((a, b) => a.dest_name.localeCompare(b.dest_name));
+    $("#p-dest").innerHTML = dests.map((r) => `<option value="${r.dest_icao}">${esc(r.dest_name)} (${r.dest_icao})</option>`).join("");
   };
   fillDest();
 
@@ -360,20 +380,21 @@ function renderPredict() {
 }
 
 /* ----------------------------------------------------------- action list -- */
-const CAND_COLS = ["origin_icao", "origin_name", "origin_country", "dest_icao", "dest_name", "dest_country", "season", "segment",
+const CAND_COLS = ["rank", "season", "low_confidence", "origin_icao", "origin_name", "origin_country", "dest_icao", "dest_name", "dest_country", "season", "segment",
   "p_survive", "ev_airline", "ev_airport", "ev_city", "flag", "min_incentive", "net_economic_value"];
 const REVIEW_COLS = ["origin_icao", "origin_name", "origin_country", "dest_icao", "dest_name", "dest_country",
   "load_factor", "flights_per_month", "pax_trend", "action", "segment"];
 
 function renderActions() {
-  const rows = [...candRows()].sort((a, b) => evCommercial(b) - evCommercial(a));
+  const rows = [...candRows()].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));   // pipeline ranking
   $("#cand-badge").innerHTML = placeholderBadge("candidates");
   $("#cand-table").innerHTML = `<thead><tr><th>#</th><th>Origin</th><th>Destination</th><th>Segment</th><th class="num">P(survive)</th>
       <th class="num">EV airline + airport</th><th>Flag</th><th class="num">Minimum incentive</th><th class="num">Net economic value</th></tr></thead>
     <tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${withFlag(r.origin_country, r.origin_name)}</td>
       <td>${withFlag(r.dest_country, r.dest_name)}</td><td>${esc(r.segment)}</td><td class="num">${fmtPct(r.p_survive)}</td>
       <td class="num ${signCls(evCommercial(r))}">${fmtEur(evCommercial(r))}</td>
-      <td><span class="pill ${esc(r.flag)}">${esc(String(r.flag).replace("-", " "))}</span></td>
+      <td><span class="pill ${esc(r.flag)}">${esc(String(r.flag).replace("-", " "))}</span>${r.low_confidence
+        ? ' <span class="pill lowconf" title="Long-haul from a regional airport: outside the model\'s experience">low confidence</span>' : ""}</td>
       <td class="num">${fmtEur(r.min_incentive)}</td><td class="num ${signCls(r.net_economic_value)}">${fmtEur(r.net_economic_value)}</td></tr>`).join("")}</tbody>`;
 
   const rev = (D.route_review && D.route_review.rows) || [];
