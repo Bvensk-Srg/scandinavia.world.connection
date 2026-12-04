@@ -214,6 +214,22 @@
           <p id="mc-fails" class="note">Filled in after the final test evaluation (step G2).</p>
         </div>
       </div>
+      <div class="card mc-row" id="mc-fail-card">
+        <div class="card-head">
+          <h2>Where the model fails</h2>
+          <label class="inline-select" style="margin-left:auto">Group by
+            <select id="mc-fail-dim"></select>
+          </label>
+        </div>
+        <p class="note" id="mc-fail-note"></p>
+        <div class="grid-2">
+          <div>
+            <canvas id="chart-fails" height="230"></canvas>
+            <div class="table-wrap"><table id="mc-fail-table"></table></div>
+          </div>
+          <ul id="mc-findings" class="findings"></ul>
+        </div>
+      </div>
       <div class="grid-2 mc-row">
         <div class="card">
           <h2>Rolling check</h2>

@@ -1205,5 +1205,280 @@
         "previously_served": 0
       }
     ]
+  },
+  "where_it_fails": {
+    "note": "From pipeline/12_failure_patterns.py (step G2). Descriptive: the 20 biggest test errors (step G1) and the COVID-period launches, scored by the main model. Nothing was re-tuned.",
+    "n_test": 128,
+    "n_errors": 20,
+    "n_covid": 69,
+    "auc_covid": 0.239,
+    "covid_period": "2019-01 to 2021-07",
+    "large_regional_threshold_pax_2019": 2000000,
+    "findings": [
+      {
+        "title": "Origin size",
+        "text": "19 of the 20 biggest errors start at a regional airport, 14 of them at a large regional airport (≥ 2 M passengers in 2019) such as Gothenburg, Billund or Skavsta, which have 38% of the test launches. New routes from large regional airports failed 38% of the time, from the hubs 9%. 8 errors are Gothenburg launches, 7 of them in January 2022."
+      },
+      {
+        "title": "Origin traffic hit by COVID (the main cause)",
+        "text": "The model's most important input is the origin airport's traffic in the 12 months before launch. For 76% of test launches those months were below half of the airport's 2019 traffic (in training: 12%), and so were 17 of the 20 biggest errors. The model reads a big airport in a bad year as a small airport, a situation it never learned. Result: routes that failed got a slightly higher p (0.76) than routes that survived (0.75)."
+      },
+      {
+        "title": "Distance",
+        "text": "10 of the 20 biggest errors are under 1,000 km (30% of test launches). Short routes failed most (44% under 500 km, 34% at 500–1,000 km) but got the highest p (0.80). Sun and leisure routes of 2,000–4,500 km failed only 3% (training: 30%) yet got the lowest p (0.67). This fits the wider pattern that leisure travel recovered faster than business travel after COVID."
+      },
+      {
+        "title": "Segment",
+        "text": "Secondary European cities: 7 of 20 errors, failure rate 33%. Routes inside Scandinavia: failure rate 46%. Core network & hubs: only 10% failed. (Destinations no longer served from Scandinavia in 2024 are mostly routes that closed, so they fail almost by definition.)"
+      },
+      {
+        "title": "Season",
+        "text": "15 of 20 errors are winter launches (66% of test launches); winter launches failed 24%, summer launches 16%. Many were launched in January 2022, during the Omicron wave."
+      },
+      {
+        "title": "COVID-period launches (2019 – mid 2021)",
+        "text": "69 launches, AUC 0.24: the ranking is mostly reversed. Routes launched in 2019 looked normal to the model but 78% of them failed (23 launches): the pandemic closed them, which no feature can foresee. Routes launched during the pandemic (2020–21, 46 launches) had very low origin traffic before launch and still 96% survived."
+      },
+      {
+        "title": "What this means",
+        "text": "The model learned pre-COVID patterns and fails when the market shifts suddenly. Its probabilities are least reliable for short and medium routes from large regional airports right after a shock. Use the action list as a ranking for discussion, check origin traffic against a normal year, and treat these routes with extra caution."
+      }
+    ],
+    "tables": {
+      "dist": {
+        "label": "Distance",
+        "rows": [
+          {
+            "group": "< 500 km",
+            "test_n": 9,
+            "test_fail_rate": 0.444,
+            "test_mean_p": 0.801,
+            "errors_20": 4,
+            "covid_n": 2,
+            "covid_fail_rate": 0.0,
+            "train_n": 46,
+            "train_fail_rate": 0.196
+          },
+          {
+            "group": "500–1,000 km",
+            "test_n": 29,
+            "test_fail_rate": 0.345,
+            "test_mean_p": 0.794,
+            "errors_20": 6,
+            "covid_n": 11,
+            "covid_fail_rate": 0.455,
+            "train_n": 115,
+            "train_fail_rate": 0.217
+          },
+          {
+            "group": "1,000–2,000 km",
+            "test_n": 47,
+            "test_fail_rate": 0.255,
+            "test_mean_p": 0.764,
+            "errors_20": 9,
+            "covid_n": 26,
+            "covid_fail_rate": 0.308,
+            "train_n": 212,
+            "train_fail_rate": 0.208
+          },
+          {
+            "group": "2,000–4,500 km",
+            "test_n": 37,
+            "test_fail_rate": 0.027,
+            "test_mean_p": 0.673,
+            "errors_20": 1,
+            "covid_n": 28,
+            "covid_fail_rate": 0.214,
+            "train_n": 161,
+            "train_fail_rate": 0.298
+          },
+          {
+            "group": "> 4,500 km",
+            "test_n": 6,
+            "test_fail_rate": 0.0,
+            "test_mean_p": 0.888,
+            "errors_20": 0,
+            "covid_n": 2,
+            "covid_fail_rate": 0.5,
+            "train_n": 31,
+            "train_fail_rate": 0.032
+          }
+        ]
+      },
+      "segment": {
+        "label": "Destination segment",
+        "rows": [
+          {
+            "group": "Core network & hubs",
+            "test_n": 60,
+            "test_fail_rate": 0.1,
+            "test_mean_p": 0.769,
+            "errors_20": 6,
+            "covid_n": 35,
+            "covid_fail_rate": 0.2,
+            "train_n": 222,
+            "train_fail_rate": 0.194
+          },
+          {
+            "group": "Secondary European cities",
+            "test_n": 27,
+            "test_fail_rate": 0.333,
+            "test_mean_p": 0.776,
+            "errors_20": 7,
+            "covid_n": 16,
+            "covid_fail_rate": 0.312,
+            "train_n": 123,
+            "train_fail_rate": 0.187
+          },
+          {
+            "group": "Long-haul gateways",
+            "test_n": 10,
+            "test_fail_rate": 0.0,
+            "test_mean_p": 0.759,
+            "errors_20": 0,
+            "covid_n": 1,
+            "covid_fail_rate": 0.0,
+            "train_n": 28,
+            "train_fail_rate": 0.179
+          },
+          {
+            "group": "Emerging new destinations",
+            "test_n": 13,
+            "test_fail_rate": 0.154,
+            "test_mean_p": 0.681,
+            "errors_20": 2,
+            "covid_n": 3,
+            "covid_fail_rate": 0.0,
+            "train_n": 20,
+            "train_fail_rate": 0.3
+          },
+          {
+            "group": "Scandinavia",
+            "test_n": 11,
+            "test_fail_rate": 0.455,
+            "test_mean_p": 0.767,
+            "errors_20": 3,
+            "covid_n": 4,
+            "covid_fail_rate": 0.0,
+            "train_n": 56,
+            "train_fail_rate": 0.25
+          },
+          {
+            "group": "Not served in 2024",
+            "test_n": 7,
+            "test_fail_rate": 0.714,
+            "test_mean_p": 0.631,
+            "errors_20": 2,
+            "covid_n": 10,
+            "covid_fail_rate": 0.8,
+            "train_n": 116,
+            "train_fail_rate": 0.31
+          }
+        ]
+      },
+      "season": {
+        "label": "Launch season",
+        "rows": [
+          {
+            "group": "summer",
+            "test_n": 44,
+            "test_fail_rate": 0.159,
+            "test_mean_p": 0.744,
+            "errors_20": 5,
+            "covid_n": 48,
+            "covid_fail_rate": 0.167,
+            "train_n": 183,
+            "train_fail_rate": 0.284
+          },
+          {
+            "group": "winter",
+            "test_n": 84,
+            "test_fail_rate": 0.238,
+            "test_mean_p": 0.758,
+            "errors_20": 15,
+            "covid_n": 21,
+            "covid_fail_rate": 0.571,
+            "train_n": 382,
+            "train_fail_rate": 0.196
+          }
+        ]
+      },
+      "size": {
+        "label": "Origin size",
+        "rows": [
+          {
+            "group": "hub",
+            "test_n": 35,
+            "test_fail_rate": 0.086,
+            "test_mean_p": 0.788,
+            "errors_20": 1,
+            "covid_n": 20,
+            "covid_fail_rate": 0.2,
+            "train_n": 119,
+            "train_fail_rate": 0.185
+          },
+          {
+            "group": "large regional",
+            "test_n": 48,
+            "test_fail_rate": 0.375,
+            "test_mean_p": 0.73,
+            "errors_20": 14,
+            "covid_n": 32,
+            "covid_fail_rate": 0.25,
+            "train_n": 137,
+            "train_fail_rate": 0.204
+          },
+          {
+            "group": "small regional",
+            "test_n": 45,
+            "test_fail_rate": 0.133,
+            "test_mean_p": 0.75,
+            "errors_20": 5,
+            "covid_n": 17,
+            "covid_fail_rate": 0.471,
+            "train_n": 309,
+            "train_fail_rate": 0.249
+          }
+        ]
+      },
+      "traffic": {
+        "label": "Origin traffic before launch vs 2019",
+        "rows": [
+          {
+            "group": "< 50% of 2019",
+            "test_n": 97,
+            "test_fail_rate": 0.196,
+            "test_mean_p": 0.756,
+            "errors_20": 17,
+            "covid_n": 45,
+            "covid_fail_rate": 0.044,
+            "train_n": 68,
+            "train_fail_rate": 0.132
+          },
+          {
+            "group": "50–80%",
+            "test_n": 16,
+            "test_fail_rate": 0.125,
+            "test_mean_p": 0.75,
+            "errors_20": 0,
+            "covid_n": 0,
+            "covid_fail_rate": null,
+            "train_n": 230,
+            "train_fail_rate": 0.257
+          },
+          {
+            "group": "80–120%",
+            "test_n": 15,
+            "test_fail_rate": 0.4,
+            "test_mean_p": 0.734,
+            "errors_20": 3,
+            "covid_n": 24,
+            "covid_fail_rate": 0.75,
+            "train_n": 173,
+            "train_fail_rate": 0.214
+          }
+        ]
+      }
+    }
   }
 }

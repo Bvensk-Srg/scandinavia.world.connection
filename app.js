@@ -659,6 +659,45 @@ function renderReview() {
   $("#r-more").style.display = rows.length > shown.length ? "" : "none";
 }
 
+/* Where the model fails (step G2, from pipeline/12_failure_patterns.py) */
+function renderFailures(wf) {
+  const card = $("#mc-fail-card");
+  if (!wf || !wf.tables) { card.style.display = "none"; return; }
+  card.style.display = "";
+  $("#mc-fails").innerHTML = `The ${wf.n_errors} biggest test errors are all routes predicted to survive that failed.
+    Main causes: origin traffic depressed by COVID, and short routes from large regional airports. Details below.`;
+  $("#mc-fail-note").textContent = `${wf.n_test} test launches (the ${wf.n_errors} biggest errors counted separately) and
+    ${wf.n_covid} COVID-period launches (${wf.covid_period}, AUC ${fmt3(wf.auc_covid)}), all scored by the main model.
+    The chart compares the share that actually failed with the share the model expected to fail (1 − mean p). Nothing was re-tuned.`;
+  $("#mc-findings").innerHTML = wf.findings.map((f, i) =>
+    `<li class="${i === 1 ? "key" : ""}"><strong>${esc(f.title)}</strong>${esc(f.text)}</li>`).join("");
+  const sel = $("#mc-fail-dim");
+  if (!sel.options.length) {
+    sel.innerHTML = Object.entries(wf.tables).map(([k, t]) => `<option value="${k}">${esc(t.label)}</option>`).join("");
+    sel.value = "size";
+    sel.addEventListener("change", () => renderFailures(wf));
+  }
+  const rows = wf.tables[sel.value].rows;
+  makeChart("chart-fails", {
+    type: "bar",
+    data: { labels: rows.map((r) => r.group), datasets: [
+      { label: "Actually failed (test)", data: rows.map((r) => r.test_fail_rate == null ? null : r.test_fail_rate * 100), backgroundColor: C.ember },
+      { label: "Model expected to fail (1 − mean p)", data: rows.map((r) => r.test_mean_p == null ? null : (1 - r.test_mean_p) * 100), backgroundColor: PALETTE[0] },
+      { label: "Failed, COVID-period launches", data: rows.map((r) => r.covid_fail_rate == null ? null : r.covid_fail_rate * 100), backgroundColor: PALETTE[2] },
+    ] },
+    options: baseOptions({ scales: { y: { min: 0, max: 100, title: { display: true, text: "% of launches" }, grid: { color: "#E6F0F7" } },
+      x: { grid: { display: false } } } }),
+  });
+  const pc = (x) => (x == null ? "—" : fmtPct(x));
+  $("#mc-fail-table").innerHTML = `<thead><tr><th></th><th class="num" colspan="4">Test 2022–23</th>
+      <th class="num" colspan="2">COVID period</th><th class="num">Training</th></tr>
+      <tr><th>Group</th><th class="num">n</th><th class="num">Failed</th><th class="num">Mean p</th><th class="num" title="Of the 20 biggest errors">Top-20 errors</th>
+      <th class="num">n</th><th class="num">Failed</th><th class="num">Failed</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr><td>${esc(r.group)}</td><td class="num">${r.test_n}</td><td class="num">${pc(r.test_fail_rate)}</td>
+      <td class="num">${r.test_mean_p == null ? "—" : r.test_mean_p.toFixed(2)}</td><td class="num"><strong>${r.errors_20}</strong></td>
+      <td class="num">${r.covid_n}</td><td class="num">${pc(r.covid_fail_rate)}</td><td class="num">${pc(r.train_fail_rate)}</td></tr>`).join("")}</tbody>`;
+}
+
 /* ------------------------------------------------------------ model card -- */
 function renderModelCard() {
   const m = D.metrics || {};
@@ -707,7 +746,7 @@ function renderModelCard() {
   $("#mc-confusion").innerHTML = `<div></div><div class="head">Predicted survive</div><div class="head">Predicted fail</div>
     <div class="head">Actual survive</div>${cell(cm && cm.tp)}${cell(cm && cm.fn)}
     <div class="head">Actual fail</div>${cell(cm && cm.fp)}${cell(cm && cm.tn)}`;
-  if (m.where_it_fails) $("#mc-fails").textContent = m.where_it_fails;
+  renderFailures(m.where_it_fails);
 
   // Threshold curve: realised value on validation by cut-off
   const curve = ev.threshold_curve || [];

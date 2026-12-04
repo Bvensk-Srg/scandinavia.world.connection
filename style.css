@@ -323,3 +323,11 @@ th.beside, td.beside { border-left: 1px dashed var(--ice); }
 .beside-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .75rem; }
 #impact-table { font-size: .86rem; }
 #impact-table th, #impact-table td.num, #impact-table td:first-child { white-space: nowrap; }
+
+/* G2: where the model fails */
+.findings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .7rem; }
+.findings li { border-left: 3px solid var(--glacier); padding: .1rem 0 .1rem .8rem; line-height: 1.45; }
+.findings li.key { border-left-color: var(--ember); }
+.findings strong { display: block; color: var(--fjord); margin-bottom: .15rem; }
+#mc-fail-table { font-size: .86rem; margin-top: .8rem; }
+#mc-fail-table td:first-child { white-space: nowrap; }
