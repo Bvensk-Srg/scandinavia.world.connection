@@ -65,5 +65,131 @@
       "dest_scandi_links": 0.119
     },
     "intercept": 1.199
+  },
+  "main": {
+    "model": "gradient boosting (scikit-learn GradientBoostingClassifier)",
+    "params": {
+      "n_estimators": 150,
+      "learning_rate": 0.05,
+      "max_depth": 2,
+      "min_samples_leaf": 10,
+      "subsample": 0.8,
+      "random_state": 0
+    },
+    "features": [
+      "distance_km",
+      "launch_month",
+      "launch_season",
+      "launch_year",
+      "origin_pax_12m",
+      "origin_is_hub",
+      "dest_scandi_links",
+      "dest_scandi_pax_12m",
+      "domestic",
+      "intra_scandi",
+      "previously_served",
+      "dest_is_DE",
+      "dest_is_ES",
+      "dest_is_FR",
+      "dest_is_GB",
+      "dest_is_GR",
+      "dest_is_IT",
+      "dest_is_NO",
+      "dest_is_PL",
+      "dest_is_SE",
+      "dest_is_TR"
+    ],
+    "country_flags": [
+      "DE",
+      "ES",
+      "FR",
+      "GB",
+      "GR",
+      "IT",
+      "NO",
+      "PL",
+      "SE",
+      "TR"
+    ],
+    "split": {
+      "fit": "2006-01 to 2014-06",
+      "validation": "2015-01 to 2018-05"
+    },
+    "n_fit": 420,
+    "n_validation": 145,
+    "auc_fit": 0.892,
+    "auc_validation": 0.54,
+    "auc_validation_baseline": 0.506,
+    "auc_diff_vs_baseline_ci95": [
+      -0.129,
+      0.198
+    ],
+    "share_bootstrap_main_better": 0.639,
+    "rolling_auc": [
+      {
+        "year": 2011,
+        "n": 57,
+        "auc": 0.452
+      },
+      {
+        "year": 2012,
+        "n": 51,
+        "auc": 0.478
+      },
+      {
+        "year": 2013,
+        "n": 44,
+        "auc": 0.614
+      },
+      {
+        "year": 2014,
+        "n": 23,
+        "auc": 0.611
+      },
+      {
+        "year": 2015,
+        "n": 37,
+        "auc": 0.627
+      },
+      {
+        "year": 2016,
+        "n": 42,
+        "auc": 0.504
+      },
+      {
+        "year": 2017,
+        "n": 36,
+        "auc": 0.556
+      },
+      {
+        "year": 2018,
+        "n": 30,
+        "auc": 0.478
+      }
+    ],
+    "rolling_auc_mean": 0.54,
+    "feature_importance": {
+      "origin_pax_12m": 0.327,
+      "distance_km": 0.237,
+      "dest_scandi_pax_12m": 0.163,
+      "dest_scandi_links": 0.064,
+      "launch_month": 0.058,
+      "dest_is_IT": 0.054,
+      "launch_year": 0.051,
+      "launch_season": 0.01,
+      "dest_is_ES": 0.01,
+      "dest_is_FR": 0.009,
+      "dest_is_GB": 0.005,
+      "dest_is_PL": 0.004,
+      "dest_is_NO": 0.004,
+      "previously_served": 0.002,
+      "domestic": 0.001,
+      "origin_is_hub": 0.0,
+      "intra_scandi": 0.0,
+      "dest_is_DE": 0.0,
+      "dest_is_GR": 0.0,
+      "dest_is_SE": 0.0,
+      "dest_is_TR": 0.0
+    }
   }
 }
