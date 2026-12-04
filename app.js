@@ -65,6 +65,7 @@ function makeChart(id, config) {
 const baseOptions = (extra = {}) => ({
   responsive: true,
   maintainAspectRatio: true,
+  layout: { padding: 10 },          // charts sit on white panels (style only)
   plugins: { legend: { labels: { font: { family: "Inter" }, color: C.night } } },
   scales: {
     x: { grid: { color: "#E6F0F7" }, ticks: { color: C.night } },
