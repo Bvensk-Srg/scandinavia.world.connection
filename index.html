@@ -48,6 +48,7 @@
   <main>
     <!-- 1. OVERVIEW -->
     <section id="overview" class="panel active" role="tabpanel">
+      <div class="card-head page-head"><h2>Overview</h2></div>
       <div class="decision card">
         <span class="eyebrow">The decision</span>
         <p>For each candidate new route from a Scandinavian airport: should it be launched, how much incentive
@@ -94,20 +95,20 @@
 
     <!-- 2. SEGMENTS -->
     <section id="segments" class="panel" role="tabpanel">
-      <div class="card-head"><h2>Destination segments</h2><span id="seg-badge"></span></div>
+      <div class="card-head page-head"><h2>Destination segments</h2><span id="seg-badge"></span></div>
       <div class="grid-2">
-        <div class="card"><h3>Elbow (inertia by k)</h3><canvas id="chart-elbow" height="220"></canvas></div>
-        <div class="card"><h3>Silhouette by k</h3><canvas id="chart-silhouette" height="220"></canvas></div>
+        <div class="card"><h2>Elbow (inertia by k)</h2><canvas id="chart-elbow" height="220"></canvas></div>
+        <div class="card"><h2>Silhouette by k</h2><canvas id="chart-silhouette" height="220"></canvas></div>
       </div>
       <div id="seg-cards" class="seg-cards"></div>
     </section>
 
     <!-- 3. PREDICT & WHAT-IF -->
     <section id="predict" class="panel" role="tabpanel">
-      <div class="card-head"><h2>Predict &amp; what-if</h2><span id="pred-badge"></span></div>
+      <div class="card-head page-head"><h2>Predict &amp; what-if</h2><span id="pred-badge"></span></div>
       <div class="grid-2">
         <div class="card">
-          <h3>Choose a route</h3>
+          <h2>Choose a route</h2>
           <div class="form-row">
             <label>Origin <select id="p-origin"></select></label>
             <label>Destination <select id="p-dest"></select></label>
@@ -136,12 +137,14 @@
           <h3>Economic effects</h3>
           <p class="note" id="p-econ-note"></p>
           <canvas id="chart-econ" height="120"></canvas>
+          <div id="p-beside" class="beside-row"></div>
         </div>
       </div>
     </section>
 
     <!-- 4. ACTION LIST -->
     <section id="actions" class="panel" role="tabpanel">
+      <div class="card-head page-head"><h2>Action list</h2></div>
       <div class="subtabs">
         <button class="subtab active" data-sub="new">New routes</button>
         <button class="subtab" data-sub="review">Existing route review</button>
@@ -183,13 +186,13 @@
 
     <!-- 5. MODEL CARD -->
     <section id="modelcard" class="panel" role="tabpanel">
+      <div class="card-head page-head"><h2>Model card</h2></div>
       <div class="grid-2">
         <div class="card">
           <h2>Model vs baseline</h2>
           <div class="table-wrap"><table id="mc-metrics"></table></div>
           <p class="note" id="mc-split"></p>
-          <h3>Rolling check (fit on earlier years, score the next year)</h3>
-          <canvas id="chart-rolling" height="160"></canvas>
+          
         </div>
         <div class="card">
           <h2>Confusion matrix at the chosen threshold</h2>
@@ -199,17 +202,23 @@
           <p id="mc-fails" class="note">Filled in after the final test evaluation (step G2).</p>
         </div>
       </div>
-      <div class="grid-2">
+      <div class="grid-2 mc-row">
         <div class="card">
-          <h2>Choosing the threshold</h2>
-          <p class="note" id="mc-threshold-note"></p>
-          <canvas id="chart-threshold" height="190"></canvas>
+          <h2>Rolling check</h2>
+          <p class="note">Fit on earlier years, score the next year. AUC 0.5 = no better than chance.</p>
+          <canvas id="chart-rolling" height="200"></canvas>
         </div>
         <div class="card">
           <h2>What the model uses</h2>
           <p class="note">Feature importance of the gradient boosting model (share of total, fit data).</p>
-          <canvas id="chart-importance" height="190"></canvas>
+          <canvas id="chart-importance" height="200"></canvas>
         </div>
+      </div>
+
+      <div class="card">
+        <h2>Choosing the threshold</h2>
+        <p class="note" id="mc-threshold-note"></p>
+        <canvas id="chart-threshold" height="85"></canvas>
       </div>
 
       <div class="card">

@@ -70,6 +70,54 @@
       "range": "",
       "source": "Avinor / TOI, Reisevaner på fly 2023 (RVU 2023).",
       "used_in": "Replaces inbound_share for domestic routes in EV_city"
+    },
+    {
+      "key": "spend_abroad_per_trip",
+      "label": "Spending abroad per outbound trip (residents)",
+      "party": "city",
+      "value": 1250,
+      "unit": "EUR per trip",
+      "source": "Statistics Denmark, Ferie- og forretningsrejser 2023 (Nyt fra Danmarks Statistik, 21 June 2024; statistikbanken.dk/ff1). Denmark used as proxy for SE and NO.",
+      "used_in": "money_leaving = p * (1 - inbound_share) * (expected_pax / 2) * spend_abroad_per_trip (international routes only)",
+      "derivation": "Danes' average spending per person on long holiday trips abroad (4+ nights) in 2023: DKK 9,317 = ~EUR 1,250.",
+      "range": "Upper bound: includes prepaid flights, hotels and package holidays, part of which is paid to Danish/Scandinavian firms (e.g. the airline). Test at 50%.",
+      "limitation": "Price year 2023. Covers long holidays; short city breaks cost less, so this overstates money leaving for short trips."
+    },
+    {
+      "key": "co2_kg_per_pax_km",
+      "label": "CO2 per passenger-km",
+      "party": "society",
+      "value": 0.11,
+      "unit": "kg CO2 per passenger-km",
+      "source": "UK DESNZ (BEIS/Defra) Greenhouse gas reporting: conversion factors 2024, international short-haul flight, average passenger (as listed on Climatiq). Earlier value 0.108 was the 2023 economy-class factor and has been replaced.",
+      "used_in": "co2_cost = p * expected_pax * distance_km * co2_kg_per_pax_km / 1000 * carbon_price_eur_per_t",
+      "derivation": "International short-haul flight, average passenger (all cabin classes), without radiative forcing: 0.10974 kg CO2e per passenger-km. Consistent with the 2024 with-RF factor 0.18592 divided by the ~1.7 RF multiplier.",
+      "range": "0.186 with radiative forcing (non-CO2 effects) -> CO2 cost x1.7.",
+      "limitation": "Single short-haul factor for all distances; excludes non-CO2 warming (conservative)."
+    },
+    {
+      "key": "carbon_price_eur_per_t",
+      "label": "Carbon price",
+      "party": "society",
+      "value": 64.8,
+      "unit": "EUR per tonne CO2",
+      "source": "European Environment Agency / ETC-CM, The EU Emissions Trading System in 2025 report: average EUA price EUR 64.8/t CO2-eq in 2024.",
+      "used_in": "co2_cost (see co2_kg_per_pax_km)",
+      "derivation": "Average EU ETS allowance price in 2024.",
+      "range": "EUR 83.6 in 2023; EUR 74 in 2025.",
+      "limitation": "Intra-EEA flights already pay the EU ETS price, so part of this cost is already inside airline costs (and margins). Treated here as a lower-bound social cost of CO2; note possible partial double counting on intra-EEA routes."
+    },
+    {
+      "key": "jobs_per_million_pax",
+      "label": "Jobs per million passengers",
+      "party": "city",
+      "value": 570,
+      "unit": "jobs (FTE) per million passengers",
+      "source": "Copenhagen Airport, Key Facts & Figures 2025 (cph.dk).",
+      "used_in": "jobs = p * expected_pax / 1e6 * jobs_per_million_pax (shown beside the money total, never added)",
+      "derivation": "Copenhagen Airport: 18,500 people work at the airport (all companies) / 32.4m passengers in 2025 = ~571 on-airport jobs per million passengers.",
+      "range": "Direct on-airport jobs only; indirect and catalytic jobs (tourism, suppliers) are not included.",
+      "limitation": "Shown beside the money total, never added to it. CPH value used for all airports; small airports may differ."
     }
   ],
   "fx_note": "Converted at approx. 2024 average rates: 7.46 DKK, 11.63 NOK, 11.43 SEK per EUR (check exact ECB 2024 averages).",

@@ -265,4 +265,61 @@ footer { max-width: 1320px; margin: 0 auto; padding: 0 1.5rem 2rem; color: #3d54
 #cand-table tr.clickable { cursor: pointer; }
 #cand-table tr.clickable:hover td { background: rgba(168, 216, 240, .25); }
 .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
-#modelcard .grid-2 { align-items: start; }
+#modelcard .grid-2 { align-items: stretch; }
+.mc-row { margin-top: 1.25rem; }
+
+/* ---- F2b: one design across all pages (SPEC 9b) --------------------------- */
+/* Readable on a laptop and a projector: slightly larger base text, no text under ~12.5px */
+body { font-size: 16px; }
+.note { font-size: .9rem; }
+.kpi-label { font-size: .84rem; }
+.kpi-sub { font-size: .82rem; }
+table { font-size: .9rem; }
+.pill { font-family: var(--font-body); font-size: .8rem; }
+.flag-code { font-size: .72rem; }
+
+/* Page heading: the same on all five pages */
+.page-head { margin-bottom: 1rem; }
+.page-head h2 { font-size: 1.45rem; color: var(--fjord); letter-spacing: .01em; }
+
+/* Card titles: h2; first heading in a card has no extra space above it */
+.card > h2:first-child, .card > h3:first-child, .card > .card-head:first-child h2, .card > .card-head:first-child h3 { margin-top: 0; }
+.card h2 { font-size: 1.15rem; }
+.seg-card h3 { margin-top: 0; font-size: 1.05rem; }
+
+/* Buttons: white text needs a dark enough blue (white on glacier is only 2.8:1).
+   Fjord background (6.8:1), glacier glow on hover/focus. */
+.btn { background: var(--fjord); border: 1px solid var(--fjord); font-size: .88rem; }
+.btn:hover, .btn:focus-visible { background: var(--nordic-night); border-color: var(--nordic-night); box-shadow: 0 0 0 3px rgba(79, 163, 209, .35), 0 0 16px rgba(79, 163, 209, .45); }
+.btn-ghost { background: #fff; color: var(--fjord); border-color: var(--ice); }
+.btn-ghost:hover, .btn-ghost:focus-visible { background: var(--frost); color: var(--nordic-night); border-color: var(--glacier); }
+.tab:focus-visible, .subtab:focus-visible { box-shadow: 0 0 0 3px rgba(79, 163, 209, .45); outline: none; }
+
+/* Inputs: same hover/focus glow for every field */
+input[type="text"]:hover { border-color: var(--glacier); box-shadow: 0 0 0 3px rgba(79, 163, 209, .2); }
+
+/* Slider in the theme colours (the browser default track is dark grey) */
+input[type="range"] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 999px; background: var(--frost); border: 1px solid var(--ice); margin: .6rem 0; }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--glacier); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--fjord), 0 0 10px rgba(79, 163, 209, .6); cursor: pointer; }
+input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--glacier); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--fjord); cursor: pointer; }
+input[type="range"]:focus-visible { box-shadow: 0 0 0 3px rgba(79, 163, 209, .35); outline: none; }
+
+/* Flag chips beside filters: same look on Overview and Action list */
+.filter-flags { flex-wrap: wrap; }
+
+/* Short screens (projector at 1280x720 / 1024x768): smaller header so content shows sooner */
+@media (max-height: 820px) and (min-width: 821px) {
+  .topbar-inner { min-height: 236px; padding-top: 1.4rem; }
+  .brand-emblem { width: 76px; height: 76px; }
+  .topbar h1 { font-size: 1.9rem; }
+  .tabs { margin-top: 1.2rem; }
+}
+/* Long airport names never push a dropdown outside its card */
+.form-row label, .filters label { min-width: 0; max-width: 100%; }
+select { max-width: 100%; text-overflow: ellipsis; }
+
+/* F3: non-money measures sit beside the money total, visually separated */
+th.beside, td.beside { border-left: 1px dashed var(--ice); }
+.beside-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .75rem; }
+#impact-table { font-size: .86rem; }
+#impact-table th, #impact-table td.num, #impact-table td:first-child { white-space: nowrap; }

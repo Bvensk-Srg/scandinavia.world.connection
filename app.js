@@ -143,7 +143,9 @@ const evTotal = (r, city) => evCommercial(r) + (city ? r.ev_city || 0 : 0);
 const pairKey = (r) => r.origin_icao + "|" + r.dest_icao;
 const chip = (cc, text) => `<span class="chip">${withFlag(cc, text)}</span>`;
 const hasAny = (rows, key) => rows.some((r) => r[key] != null);
-const IMPACT_PENDING = "Tourism spending, money leaving, CO2 cost, jobs and net economic value are added in step F3.";
+// Names of the SPEC 7b assumptions still empty in assumptions.json (money impact waits for them)
+const impactMissing = () => (D.candidates && D.candidates.impact_missing_assumptions) || [];
+const impactPendingText = () => `Money leaving, CO2 cost, jobs and net economic value appear when these assumptions are filled in: ${impactMissing().join(", ")}.`;
 
 /* Each pair is scored for a summer (April) and a winter (November) launch.
    season "" = keep the season with the higher commercial EV for each pair. */
@@ -233,35 +235,34 @@ function renderOverview() {
   $("#origin-chart-note").textContent = "Sum of expected value if every candidate route from the airport were launched (top 15). " +
     "It shows where the opportunities are, not a plan.";
 
-  // Wider economic impact by origin city
-  const showImpact = hasAny(rows, "net_economic_value");
+  // Wider economic impact by origin city (SPEC 7b). Jobs, connectivity and regional access sit beside the money.
+  const showNet = hasAny(rows, "net_economic_value");
   const byCity = new Map();
   rows.forEach((r) => {
     const k = r.origin_city || r.origin_name;
-    const g = byCity.get(k) || { city: k, cc: r.origin_country, routes: 0, commercial: 0, support: 0, ev: 0, evCity: 0, p: 0,
-      tourism: 0, money_leaving: 0, co2_cost: 0, net: 0, jobs: 0 };
-    g.routes += 1; g.p += r.p_survive; g.ev += evCommercial(r); g.evCity += r.ev_city || 0;
-    if (r.flag === "commercial") g.commercial += 1;
-    if (r.flag === "public-support") g.support += 1;
-    g.tourism += r.tourism || 0; g.money_leaving += r.money_leaving || 0;
-    g.co2_cost += r.co2_cost || 0; g.net += r.net_economic_value || 0; g.jobs += r.jobs || 0;
+    const g = byCity.get(k) || { city: k, cc: r.origin_country, routes: 0, ev: 0, tourism: 0, money_leaving: 0, co2_cost: 0,
+      net: 0, jobs: 0, links: 0, regional: 0 };
+    g.routes += 1; g.ev += evCommercial(r); g.tourism += r.tourism || 0;
+    g.money_leaving += r.money_leaving || 0; g.co2_cost += r.co2_cost || 0; g.net += r.net_economic_value || 0;
+    g.jobs += r.jobs || 0; g.links += r.connectivity || 0; g.regional = Math.max(g.regional, r.regional_access || 0);
     byCity.set(k, g);
   });
   $("#impact-badge").innerHTML = placeholderBadge("candidates");
-  $("#impact-pending").innerHTML = showImpact ? "" : `<span class="pending">${IMPACT_PENDING}</span>`;
-  const list = [...byCity.values()].sort((a, b) => (showImpact ? b.net - a.net : (b.ev + (city ? b.evCity : 0)) - (a.ev + (city ? a.evCity : 0))));
-  const impactHead = showImpact ? `<th class="num">Tourism spending</th><th class="num">Money leaving</th><th class="num">CO2 cost</th>
-      <th class="num">Net economic value</th><th class="num">Jobs (not in total)</th>` : "";
-  const impactCells = (g) => showImpact ? `<td class="num">${fmtEur(g.tourism)}</td><td class="num neg">${fmtEur(-g.money_leaving)}</td>
-      <td class="num neg">${fmtEur(-g.co2_cost)}</td><td class="num ${signCls(g.net)}">${fmtEur(g.net)}</td><td class="num">${fmtInt(g.jobs)}</td>` : "";
-  const nCols = 6 + (city ? 1 : 0) + (showImpact ? 5 : 0);
-  $("#impact-table").innerHTML = `<thead><tr><th>City</th><th class="num">Candidate routes</th><th class="num">Commercial</th>
-      <th class="num">Public support</th><th class="num">Mean P(survive)</th><th class="num">EV airline + airport</th>
-      ${city ? `<th class="num">City value (visitor spending)</th>` : ""}${impactHead}</tr></thead>
+  $("#impact-pending").innerHTML = showNet ? "" : `<span class="pending">${impactPendingText()}</span>`;
+  const sortVal = (g) => (showNet ? g.net : g.ev + (city ? g.tourism : 0));
+  const list = [...byCity.values()].sort((a, b) => sortVal(b) - sortVal(a));
+  const money = (v, neg) => (showNet ? `<td class="num ${neg ? "neg" : signCls(v)}">${fmtEurShort(neg ? -v : v)}</td>` : "");
+  $("#impact-table").innerHTML = `<thead><tr><th>City</th><th class="num">Candidate routes</th>
+      <th class="num">Airline + airport</th><th class="num">Tourism spending</th>
+      ${showNet ? `<th class="num">Money leaving</th><th class="num">CO2 cost</th><th class="num">Net economic value</th>` : ""}
+      <th class="num beside">Jobs</th><th class="num beside" title="Candidate routes to a major hub or capital">Hub links</th>
+      <th class="beside" title="Remote origin (more than ${(D.candidates && D.candidates.regional_access_km) || 250} km from CPH, OSL and ARN)">Remote</th></tr></thead>
     <tbody>${list.map((g) => `<tr><td>${withFlag(g.cc, g.city)}</td><td class="num">${g.routes}</td>
-      <td class="num">${g.commercial}</td><td class="num">${g.support}</td><td class="num">${fmtPct(g.p / g.routes)}</td>
-      <td class="num ${signCls(g.ev)}">${fmtEur(g.ev)}</td>${city ? `<td class="num ${signCls(g.evCity)}">${fmtEur(g.evCity)}</td>` : ""}
-      ${impactCells(g)}</tr>`).join("") || `<tr><td colspan="${nCols}">No candidates match the filters.</td></tr>`}</tbody>`;
+      <td class="num ${signCls(g.ev)}">${fmtEurShort(g.ev)}</td><td class="num pos">${fmtEurShort(g.tourism)}</td>
+      ${money(g.money_leaving, true)}${money(g.co2_cost, true)}${money(g.net, false)}
+      <td class="num beside">${showNet ? fmtInt(g.jobs) : "—"}</td><td class="num beside">${fmtInt(g.links)}</td>
+      <td class="beside">${g.regional ? '<span class="pill keep">yes</span>' : ""}</td></tr>`).join("")
+      || `<tr><td colspan="10">No candidates match the filters.</td></tr>`}</tbody>`;
 }
 
 /* --------------------------------------------------------------- segments -- */
@@ -385,6 +386,20 @@ function expectedValues(p, domestic) {
   return ev;
 }
 
+/* Wider economic impact (SPEC 7b), same formulas as economic_impact() in
+   pipeline/09_candidates.py. Missing assumptions give null. */
+function economicImpact(p, domestic, distanceKm) {
+  const exp = (D.candidates && D.candidates.expected_pax) || 0;
+  const share = domestic ? A("inbound_share_domestic") : A("inbound_share");
+  const trips = exp / 2, ok = (x) => !Number.isNaN(x);
+  const tourism = p * share * trips * A("visitor_spend_per_trip");
+  const money_leaving = ok(A("spend_abroad_per_trip")) ? (domestic ? 0 : p * (1 - share) * trips * A("spend_abroad_per_trip")) : null;
+  const co2_cost = ok(A("co2_kg_per_pax_km")) && ok(A("carbon_price_eur_per_t"))
+    ? p * exp * distanceKm * A("co2_kg_per_pax_km") / 1000 * A("carbon_price_eur_per_t") : null;
+  const jobs = ok(A("jobs_per_million_pax")) ? p * exp / 1e6 * A("jobs_per_million_pax") : null;
+  return { tourism, money_leaving, co2_cost, jobs };
+}
+
 function initPredict() {
   const rows = candRows();
   $("#pred-badge").innerHTML = [placeholderBadge("model"), placeholderBadge("candidates")].join(" ");
@@ -466,6 +481,9 @@ function renderPredict() {
   const inc = Number($("#p-incentive").value);
   $("#p-incentive-val").textContent = inc.toLocaleString("en-GB");
   const air = ev.airline + inc, apt = ev.airport - inc;
+  const eco = economicImpact(p, feats.domestic === 1, feats.distance_km);
+  // the incentive is a transfer between airline and airport: it cancels out of the net value
+  const net = eco.money_leaving == null || eco.co2_cost == null ? null : air + apt + eco.tourism - eco.money_leaving - eco.co2_cost;
   $("#p-flag").innerHTML = `<span class="pill ${ev.flag}">${ev.flag.replace("-", " ")}</span>`;
   $("#p-incentive-note").innerHTML = ev.minIncentive === 0
     ? "The airline expects a profit without an incentive."
@@ -477,7 +495,13 @@ function renderPredict() {
     <tr><td>Airport (after incentive)</td><td class="num ${signCls(apt)}">${fmtEur(apt)}</td></tr>
     <tr><td>City / region (visitor spending)</td><td class="num ${signCls(ev.city)}">${fmtEur(ev.city)}</td></tr>
     <tr><td>Airline + airport (decides "commercial")</td><td class="num ${signCls(air + apt)}">${fmtEur(air + apt)}</td></tr>
-    <tr><td>Minimum incentive (EV airline = 0)</td><td class="num">${fmtEur(ev.minIncentive)}</td></tr></tbody>`;
+    <tr><td>Minimum incentive (EV airline = 0)</td><td class="num">${fmtEur(ev.minIncentive)}</td></tr>
+    <tr><td>Net economic value (airline + airport + tourism − money leaving − CO2)</td>
+      <td class="num ${signCls(net)}"><strong>${net == null ? "—" : fmtEur(net)}</strong></td></tr></tbody>`;
+  $("#p-beside").innerHTML = `<span class="chip">Jobs: ${eco.jobs == null ? "—" : eco.jobs.toFixed(1)}</span>
+    <span class="chip">Hub / capital link: ${r && r.connectivity ? "yes" : "no"}</span>
+    <span class="chip">Regional access: ${r && r.regional_access ? "remote origin" : "no"}</span>
+    <span class="kpi-sub">Shown beside the money, never added to it.</span>`;
 
   const dr = drivers(feats);
   makeChart("chart-drivers", {
@@ -490,19 +514,23 @@ function renderPredict() {
       scales: { x: { title: { display: true, text: "percentage points vs median" }, grid: { color: "#E6F0F7" } }, y: { grid: { display: false } } } }),
   });
 
-  // Stacked bar of economic effects (costs negative). Tourism / CO2 from step F3 when available.
-  const hasF3 = r && r.tourism != null;
+  // Stacked bar of economic effects: gains right, costs left (SPEC 7b)
   const parts = [
     ["Airline", air, PALETTE[0]],
     ["Airport", apt, PALETTE[1]],
-    hasF3 ? ["Tourism", r.tourism, PALETTE[3]] : ["City value (visitor spending)", ev.city, PALETTE[3]],
-  ];
-  if (hasF3) parts.push(["Money leaving", -(r.money_leaving || 0), PALETTE[2]], ["CO2 cost", -(r.co2_cost || 0), PALETTE[4]]);
-  $("#p-econ-note").textContent = hasF3 ? "" : "Tourism spending, money leaving and CO2 cost are added in step F3; until then the city part is the visitor spending in EV_city.";
+    ["Tourism spending", eco.tourism, PALETTE[3]],
+    ["Money leaving", eco.money_leaving == null ? null : -eco.money_leaving, PALETTE[2]],
+    ["CO2 cost", eco.co2_cost == null ? null : -eco.co2_cost, PALETTE[4]],
+  ].filter(([, v]) => v != null);
+  $("#p-econ-note").textContent = net == null ? impactPendingText()
+    : `Net economic value ${fmtEur(net)} = the bars to the right minus the bars to the left.`;
   makeChart("chart-econ", {
     type: "bar",
-    data: { labels: ["EUR"], datasets: parts.map(([label, v, color]) => ({ label, data: [v || 0], backgroundColor: color })) },
-    options: baseOptions({ indexAxis: "y", scales: { x: { stacked: true, grid: { color: "#E6F0F7" } }, y: { stacked: true, grid: { display: false } } } }),
+    data: { labels: ["EUR"], datasets: parts.map(([label, v, color]) => ({ label, data: [v], backgroundColor: color })) },
+    options: baseOptions({ indexAxis: "y", scales: {
+      x: { stacked: true, grid: { color: "#E6F0F7" }, title: { display: true, text: "EUR million" },
+        ticks: { maxRotation: 0, callback: (v) => (v / 1e6).toLocaleString("en-GB") } },
+      y: { stacked: true, grid: { display: false } } } }),
   });
 }
 
@@ -550,13 +578,13 @@ function actionRows() {
 function renderActions() {
   const rows = actionRows();
   const cc = $("#a-country").value;
-  $("#a-flags").innerHTML = cc ? chip(cc, COUNTRY_NAMES[cc]) : "";
+  $("#a-flags").innerHTML = cc ? chip(cc, COUNTRY_NAMES[cc]) : ["DK", "SE", "NO"].map((c) => chip(c, COUNTRY_NAMES[c])).join("");
   $("#cand-badge").innerHTML = placeholderBadge("candidates");
   const showNet = hasAny(rows, "net_economic_value");
   const shown = rows.slice(0, actionLimit);
   $("#a-count").innerHTML = `${fmtInt(rows.length)} routes match; showing ${fmtInt(shown.length)}. Ranked by EV airline + airport;
     low-confidence routes (regional long-haul) last. Click a route to open it in Predict &amp; what-if.
-    ${showNet ? "" : `<span class="pending">Net economic value is added in step F3.</span>`}`;
+    ${showNet ? "" : `<span class="pending">${impactPendingText()}</span>`}`;
   $("#cand-table").innerHTML = `<thead><tr><th>#</th><th>Season</th><th>Origin</th><th>Destination</th><th>Segment</th>
       <th class="num">Distance</th><th class="num">P(survive)</th><th class="num">EV airline + airport</th><th>Flag</th>
       <th class="num">Minimum incentive</th>${showNet ? `<th class="num">Net economic value</th>` : ""}</tr></thead>
@@ -679,6 +707,11 @@ function renderModelCard() {
   if (typeof Chart !== "undefined") {
     Chart.defaults.font.family = "Inter, system-ui, sans-serif";
     Chart.defaults.color = C.night;
+    // Readable on a projector: larger chart text, thicker lines (same on every page)
+    Chart.defaults.font.size = 13;
+    Chart.defaults.elements.line.borderWidth = 2.5;
+    Chart.defaults.elements.bar.borderRadius = 3;
+    Chart.defaults.plugins.tooltip.backgroundColor = C.night;
   }
   await loadData();
   initTabs();
